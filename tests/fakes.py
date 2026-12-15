@@ -53,12 +53,14 @@ class FakeBookingRepository:
     def __init__(
         self,
         packages=None,
+        menu_items=None,
         max_events: int = 2,
         active_count: int = 0,
         existing_customers=None,
         fail_on=(),
     ) -> None:
         self.packages = packages if packages is not None else {}
+        self.menu_items = menu_items if menu_items is not None else {}
         self.max_events = max_events
         self.active_count = active_count
         self.customers = list(existing_customers or [])
@@ -97,10 +99,36 @@ class FakeBookingRepository:
         self.created_customers.append(row)
         return row
 
-    # -- packages / settings --------------------------------------------
+    # -- packages / menu / settings --------------------------------------
     def get_package(self, package_id: str) -> dict | None:
         self._maybe_fail("get_package")
         return self.packages.get(package_id)
+
+    def list_active_packages(self) -> list[dict]:
+        self._maybe_fail("list_active_packages")
+        return [
+            p for p in self.packages.values() if p.get("is_active", False)
+        ]
+
+    def get_package_by_name(self, name: str) -> dict | None:
+        target = (name or "").strip().lower()
+        for p in self.list_active_packages():
+            if (p.get("name") or "").strip().lower() == target:
+                return p
+        return None
+
+    def list_active_menu_items(self) -> list[dict]:
+        self._maybe_fail("list_active_menu_items")
+        return [
+            m for m in self.menu_items.values() if m.get("is_active", False)
+        ]
+
+    def find_menu_item_by_name(self, name: str) -> dict | None:
+        target = (name or "").strip().lower()
+        for m in self.list_active_menu_items():
+            if (m.get("name") or "").strip().lower() == target:
+                return m
+        return None
 
     def get_max_events_per_day(self) -> int:
         self._maybe_fail("get_max_events_per_day")

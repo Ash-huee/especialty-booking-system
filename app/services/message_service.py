@@ -6,7 +6,11 @@ or deletes. No Gemini, no booking decisions.
 """
 
 from app.models.booking import ValidationError
-from app.models.conversation import SUPPORTED_SENDERS, SENDER_CUSTOMER
+from app.models.conversation import (
+    SENDER_ASSISTANT,
+    SENDER_CUSTOMER,
+    SUPPORTED_SENDERS,
+)
 
 
 def validate_message_text(text: str) -> list[ValidationError]:
@@ -29,8 +33,7 @@ def store_message(
     if sender not in SUPPORTED_SENDERS:
         raise ValueError(
             f"Unsupported sender: {sender!r}. "
-            "Phase 3 produces customer, staff, or system messages only; "
-            "'assistant' is reserved for future Gemini replies."
+            "Sender must be one of: customer, assistant, staff, system."
         )
     return repository.create_message(conversation_id, sender, text.strip())
 
@@ -38,8 +41,15 @@ def store_message(
 def store_customer_message(
     conversation_id: str, text: str, repository
 ) -> dict:
-    """Append an incoming customer message (the Phase 3 local-test path)."""
+    """Append an incoming customer message."""
     return store_message(conversation_id, SENDER_CUSTOMER, text, repository)
+
+
+def store_assistant_message(
+    conversation_id: str, text: str, repository
+) -> dict:
+    """Append an assistant reply message (Phase 4B)."""
+    return store_message(conversation_id, SENDER_ASSISTANT, text, repository)
 
 
 def get_history(conversation_id: str, repository) -> list[dict]:

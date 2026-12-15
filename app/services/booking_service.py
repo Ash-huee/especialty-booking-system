@@ -27,6 +27,7 @@ SUPPORTED_SERVICE_TYPES = {
     "party_package",
     "individual_food_order",
 }
+SUPPORTED_FULFILLMENT_METHODS = {"PICKUP", "DELIVERY"}
 
 
 @dataclass
@@ -109,18 +110,26 @@ def _validate_item(item, index: int) -> list[ValidationError]:
 
 
 def create_booking(
-    request: BookingCreateRequest, repository
+    request: BookingCreateRequest,
+    repository,
+    *,
+    strict_contract: bool = False,
 ) -> BookingResult:
     """Validate a booking request and store it when valid.
 
     `repository` is any object with the SupabaseBookingRepository methods
     (real one in production, a fake in unit tests).
+    When `strict_contract=True` (Phase 4B AI flow), enforces mandatory
+    customer_email, event_type + package_id for EVENT, and fulfillment_method
+    (+ delivery_address for DELIVERY) for FOOD_ORDER.
     """
     # -- 1. customer (no database yet) ------------------------------------
     customer = normalize_customer_data(
         request.customer_name, request.customer_phone, request.customer_email
     )
-    errors: list[ValidationError] = validate_customer(customer)
+    errors: list[ValidationError] = validate_customer(
+        customer, require_email=strict_contract
+    )
 
     # -- 2. booking_type / service_type ------------------------------------
     booking_type = (request.booking_type or "").strip().upper()
@@ -161,7 +170,19 @@ def create_booking(
             )
 
     # -- 4. type-specific required fields ------------------------------------
+    clean_event_type = (request.event_type or "").strip() or None
+    raw_fulfillment = (request.fulfillment_method or "").strip().upper() or None
+    clean_delivery_address = (request.delivery_address or "").strip() or None
+
     if booking_type == "EVENT":
+        if strict_contract and not clean_event_type:
+            errors.append(
+                ValidationError(
+                    field="event_type",
+                    code="REQUIRED_EVENT_TYPE",
+                    message="Event type is required for EVENT bookings.",
+                )
+            )
         if request.event_date is None:
             errors.append(
                 ValidationError(
@@ -202,6 +223,14 @@ def create_booking(
                     message="Guest count must be greater than zero.",
                 )
             )
+        if strict_contract and not (request.package_id or "").strip():
+            errors.append(
+                ValidationError(
+                    field="package_id",
+                    code="REQUIRED_PACKAGE_ID",
+                    message="A selected package is required for EVENT bookings.",
+                )
+            )
         # EVENT items are optional, but validated when present.
         for index, item in enumerate(request.booking_items or []):
             errors.extend(_validate_item(item, index))
@@ -216,6 +245,33 @@ def create_booking(
             )
         for index, item in enumerate(request.booking_items or []):
             errors.extend(_validate_item(item, index))
+        if strict_contract and raw_fulfillment is None:
+            errors.append(
+                ValidationError(
+                    field="fulfillment_method",
+                    code="REQUIRED_FULFILLMENT_METHOD",
+                    message="Fulfillment method (PICKUP or DELIVERY) is required.",
+                )
+            )
+        elif (
+            raw_fulfillment is not None
+            and raw_fulfillment not in SUPPORTED_FULFILLMENT_METHODS
+        ):
+            errors.append(
+                ValidationError(
+                    field="fulfillment_method",
+                    code="INVALID_FULFILLMENT_METHOD",
+                    message="Fulfillment method must be PICKUP or DELIVERY.",
+                )
+            )
+        if raw_fulfillment == "DELIVERY" and not clean_delivery_address:
+            errors.append(
+                ValidationError(
+                    field="delivery_address",
+                    code="REQUIRED_DELIVERY_ADDRESS",
+                    message="Delivery address is required for DELIVERY food orders.",
+                )
+            )
 
     if errors:
         return BookingValidationFailure(errors=errors)
@@ -323,6 +379,18 @@ def create_booking(
         "payment_status": "UNPAID",
         "special_requests": (request.special_requests or "").strip() or None,
     }
+    if clean_event_type is not None:
+        payload["event_type"] = clean_event_type
+    if raw_fulfillment is not None:
+        payload["fulfillment_method"] = raw_fulfillment
+        payload["delivery_address"] = (
+            clean_delivery_address if raw_fulfillment == "DELIVERY" else None
+        )
+        payload["delivery_fee_status"] = (
+            (request.delivery_fee_status or "PENDING_STAFF_CONFIRMATION")
+            if raw_fulfillment == "DELIVERY"
+            else "NOT_APPLICABLE"
+        )
     try:
         booking_row = repository.create_booking(payload)
         booking_id = booking_row.get("id")

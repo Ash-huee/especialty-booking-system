@@ -27,12 +27,12 @@ CONVERSATION_STATUSES = {STATUS_ACTIVE, STATUS_CLOSED, STATUS_HUMAN_HANDOFF}
 CHANNEL_LOCAL_TEST = "local_test"
 SUPPORTED_CHANNELS = {CHANNEL_LOCAL_TEST}
 
-# Senders used in Phase 3. 'assistant' exists in the schema for future
-# Gemini-generated replies and is intentionally not produced here.
+# Senders used in Phase 3 & 4B. 'assistant' is used by Gemini/AI-assisted replies.
 SENDER_CUSTOMER = "customer"
+SENDER_ASSISTANT = "assistant"
 SENDER_STAFF = "staff"
 SENDER_SYSTEM = "system"
-SUPPORTED_SENDERS = {SENDER_CUSTOMER, SENDER_STAFF, SENDER_SYSTEM}
+SUPPORTED_SENDERS = {SENDER_CUSTOMER, SENDER_ASSISTANT, SENDER_STAFF, SENDER_SYSTEM}
 
 
 class ConversationMessageRequest(BaseModel):
@@ -40,7 +40,7 @@ class ConversationMessageRequest(BaseModel):
 
     customer_name: str = ""
     customer_phone: str = ""
-    customer_email: str = ""
+    customer_email: str | None = ""
     channel: str = CHANNEL_LOCAL_TEST
     message: str = ""
 
@@ -72,3 +72,26 @@ class ConversationError:
 
     status: str = "error"
     detail: str = "The conversation service is unavailable."
+
+
+@dataclass
+class AIConversationMessageResult:
+    """Outcome of the Phase 4B AI-assisted conversation flow."""
+
+    status: str = "success"
+    conversation_id: str = ""
+    customer_id: str = ""
+    customer_message_id: str = ""
+    assistant_message_id: str = ""
+    reply: str = ""
+    intent: str = "UNKNOWN"
+    conversation_status: str = STATUS_ACTIVE
+    confirmation_status: str = "NONE"
+    created_booking_id: str | None = None
+    booking_status: str | None = None
+    estimated_price: str | None = None
+    missing_fields: list[str] = field(default_factory=list)
+    requires_human: bool = False
+    handoff_reason: str | None = None
+    created_new_conversation: bool = False
+    created_new_customer: bool = False

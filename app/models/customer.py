@@ -16,8 +16,10 @@ class CustomerData:
         self.email = email
 
 
-def normalize_customer_data(name: str, phone: str, email: str) -> CustomerData:
-    """Trim whitespace. Blank email becomes None (email is optional)."""
+def normalize_customer_data(
+    name: str | None, phone: str | None, email: str | None
+) -> CustomerData:
+    """Trim whitespace. Blank/null email becomes None."""
     clean_email = (email or "").strip()
     return CustomerData(
         name=(name or "").strip(),
@@ -44,7 +46,9 @@ def is_valid_email(email: str) -> bool:
     return True
 
 
-def validate_customer(customer: CustomerData) -> list[ValidationError]:
+def validate_customer(
+    customer: CustomerData, *, require_email: bool = False
+) -> list[ValidationError]:
     """Check customer rules shared by EVENT and FOOD_ORDER."""
     errors: list[ValidationError] = []
     if not customer.name:
@@ -63,7 +67,15 @@ def validate_customer(customer: CustomerData) -> list[ValidationError]:
                 message="Customer phone is required.",
             )
         )
-    if customer.email is not None and not is_valid_email(customer.email):
+    if require_email and customer.email is None:
+        errors.append(
+            ValidationError(
+                field="customer_email",
+                code="REQUIRED_CUSTOMER_EMAIL",
+                message="Customer email is required.",
+            )
+        )
+    elif customer.email is not None and not is_valid_email(customer.email):
         errors.append(
             ValidationError(
                 field="customer_email",

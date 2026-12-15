@@ -64,6 +64,37 @@ class ConversationRepository:
             raise RepositoryError("Customer creation failed")
         return rows[0]
 
+    def get_customer(self, customer_id: str) -> dict | None:
+        """Return a customer row by id, or None."""
+        try:
+            response = (
+                self.client.table("customers")
+                .select("*")
+                .eq("id", customer_id)
+                .limit(1)
+                .execute()
+            )
+        except Exception as exc:
+            raise RepositoryError("Customer lookup failed") from exc
+        rows = response.data or []
+        return rows[0] if rows else None
+
+    def update_customer_email(self, customer_id: str, email: str) -> dict:
+        """Update a customer's email address when collected during chat."""
+        try:
+            response = (
+                self.client.table("customers")
+                .update({"email": email})
+                .eq("id", customer_id)
+                .execute()
+            )
+        except Exception as exc:
+            raise RepositoryError("Customer update failed") from exc
+        rows = response.data or []
+        if not rows:
+            raise RepositoryError("Customer update failed")
+        return rows[0]
+
     # -- conversations ---------------------------------------------------------
 
     def find_active_conversation(
@@ -182,3 +213,36 @@ class ConversationRepository:
         except Exception as exc:
             raise RepositoryError("Message lookup failed") from exc
         return response.data or []
+
+    # -- conversation drafts (Phase 4B backend state) -------------------------
+
+    def get_draft(self, conversation_id: str) -> dict | None:
+        """Return the backend draft state for a conversation, or None."""
+        try:
+            response = (
+                self.client.table("conversation_drafts")
+                .select("*")
+                .eq("conversation_id", conversation_id)
+                .limit(1)
+                .execute()
+            )
+        except Exception as exc:
+            raise RepositoryError("Draft lookup failed") from exc
+        rows = response.data or []
+        return rows[0] if rows else None
+
+    def upsert_draft(self, conversation_id: str, payload: dict) -> dict:
+        """Insert or update the backend draft state for a conversation."""
+        row = {"conversation_id": conversation_id, **payload}
+        try:
+            response = (
+                self.client.table("conversation_drafts")
+                .upsert(row, on_conflict="conversation_id")
+                .execute()
+            )
+        except Exception as exc:
+            raise RepositoryError("Draft persistence failed") from exc
+        rows = response.data or []
+        if not rows:
+            raise RepositoryError("Draft persistence failed")
+        return rows[0]

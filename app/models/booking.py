@@ -45,9 +45,10 @@ class BookingCreateRequest(BaseModel):
 
     customer_name: str = ""
     customer_phone: str = ""
-    customer_email: str = ""
+    customer_email: str | None = ""
     booking_type: str = ""
     service_type: str = ""
+    event_type: str | None = None
     event_date: date | None = None
     event_time: time | None = None
     # Nullable on purpose: FOOD_ORDER carries no event details, while the
@@ -56,6 +57,9 @@ class BookingCreateRequest(BaseModel):
     guest_count: int | None = None
     package_id: str | None = None
     estimated_price: Decimal | None = None
+    fulfillment_method: str | None = None
+    delivery_address: str | None = None
+    delivery_fee_status: str | None = None
     # Nullable on purpose: "no special requests" is valid for both types.
     special_requests: str | None = None
     booking_items: list[BookingItemInput] = []

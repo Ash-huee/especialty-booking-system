@@ -13,6 +13,8 @@ def test_defaults_without_env(monkeypatch) -> None:
     monkeypatch.delenv("DEBUG", raising=False)
     monkeypatch.delenv("SUPABASE_URL", raising=False)
     monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
 
     settings = Settings()
 
@@ -22,6 +24,9 @@ def test_defaults_without_env(monkeypatch) -> None:
     assert settings.SUPABASE_URL == ""
     assert settings.SUPABASE_SERVICE_ROLE_KEY == ""
     assert settings.is_supabase_configured() is False
+    assert settings.GEMINI_API_KEY == ""
+    assert settings.GEMINI_MODEL == "gemini-4-hydrogen"
+    assert settings.is_gemini_configured() is False
 
 
 def test_loads_values_from_env(monkeypatch) -> None:
@@ -31,6 +36,8 @@ def test_loads_values_from_env(monkeypatch) -> None:
     monkeypatch.setenv("DEBUG", "False")
     monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
     monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "dummy-key-for-test")
+    monkeypatch.setenv("GEMINI_API_KEY", "dummy-gemini-key")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-4-neon")
 
     settings = Settings()
 
@@ -40,6 +47,9 @@ def test_loads_values_from_env(monkeypatch) -> None:
     assert settings.SUPABASE_URL == "https://example.supabase.co"
     assert settings.SUPABASE_SERVICE_ROLE_KEY == "dummy-key-for-test"
     assert settings.is_supabase_configured() is True
+    assert settings.GEMINI_API_KEY == "dummy-gemini-key"
+    assert settings.GEMINI_MODEL == "gemini-4-neon"
+    assert settings.is_gemini_configured() is True
 
 
 def test_supabase_needs_both_values(monkeypatch) -> None:

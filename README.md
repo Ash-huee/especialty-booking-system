@@ -17,20 +17,19 @@ The long-term goal is to support:
 * Human escalation when AI is uncertain
 * Automated reporting
 
-> **Incremental project:** Phases 0–3 (FastAPI foundation, database schema,
-> deterministic booking engine, and local-test conversation/messaging layer) are
-> implemented in code and covered by 78 passing unit/API tests (mocked repositories).
-> **Phase 4A** (`docs/ai-contract-v1.md`) defines the AI contract and safeguards
-> (**design/documentation only**).
-> Gemini, Facebook Messenger, Excel, Google Calendar, SMS, chatbot logic, and AI
-> agents are **not implemented yet**.
+> **Incremental project:** Phases 0–3 and **Phase 4B** (Gemini NLU structured
+> extraction, backend draft/confirmation state, strict booking gate, and
+> `POST /conversations/ai-messages`) are implemented and covered by **98 passing
+> tests** (including live Supabase connectivity & live booking integration tests).
+> Facebook Messenger, Excel, Google Calendar, SMS, payments, and the staff
+> approval workflow remain **planned for future phases**.
 >
-> **Latest audit status (2026-12-16, updated after Supabase unpause):**
-> `GET /health` (`200 ok`), `GET /health/db` (`200 connected`), all 78 mocked
-> unit/API tests, `tests/test_db_integration.py`, and
-> `tests/test_booking_integration.py` (when `.env` is preloaded) **PASS**.
-> All 7 Supabase tables are reachable (`business_settings` has `Especialty` /
-> `max_events_per_day = 2`; `packages` currently has `0` rows).
+> **Phase 4B manual setup required for live AI testing:**
+> 1. Apply `database/migrations/002_phase4b_ai_and_catalog.sql` in the Supabase
+>    SQL Editor (adds Phase 4B columns, `menu_items`, `conversation_drafts`, and
+>    sample package/menu prices).
+> 2. Set `GEMINI_API_KEY` in local `.env` (leave empty to keep unit tests running
+>    without credentials).
 
 ## Current status (Phase 3 implemented + Phase 4A documented)
 
@@ -51,13 +50,15 @@ CURRENTLY IMPLEMENTED:
   * Thin routes `POST /conversations/messages` + `GET /conversations/{id}` (`app/api/routes/conversations.py`)
 * Environment-variable configuration incl. Supabase vars + `.env` loading
 * Migration `database/migrations/001_initial_schema.sql` (unchanged, no new migration needed)
-* Unit tests without credentials + separate live-DB tests (`test_booking_integration.py` skips unless env vars are exported in the shell; `test_db_integration.py` loads `.env`)
-* Docs: `docs/database.md`, `docs/booking-engine.md`, `docs/conversation-layer.md`, `docs/ai-contract-v1.md` (Phase 4A AI contract & audit findings)
+* Phase 4B AI conversation orchestration (implemented, local-test channel):
+  * Strict AI contract models (`app/models/ai_contract.py`) + Gemini client (`app/integrations/gemini_client.py` using `google-genai`)
+  * Orchestrator (`app/services/ai_conversation_service.py`) — one-question-at-a-time slot collection, DB catalog pricing, exact-summary confirmation lock, `PENDING` submission with mandatory staff approval
+  * Endpoint `POST /conversations/ai-messages` (`app/api/routes/conversations.py`)
+  * Migration `database/migrations/002_phase4b_ai_and_catalog.sql` (sample `packages` + `menu_items` + `conversation_drafts` + Phase 4B `bookings` columns)
 
 PLANNED FOR FUTURE PHASES (intentionally deferred):
 
-* Phase 4B+ Gemini structured extraction & conversation orchestration (per `docs/ai-contract-v1.md`)
-* Messenger/SMS/website channels, Excel, Google Calendar, reporting, payments, production auth, staff confirmation workflow.
+* Messenger/SMS/website channels, Excel, Google Calendar, reporting, payments, production auth, staff approval workflow (`PENDING` → `CONFIRMED`).
 
 ## Technology stack
 
@@ -171,6 +172,8 @@ Supported variables (see `app/core/config.py`):
 | `DEBUG`                   | `True`        | `True`/`False` log level                     |
 | `SUPABASE_URL`            | _(empty)_     | Supabase project URL (Phase 1, server-side)  |
 | `SUPABASE_SERVICE_ROLE_KEY` | _(empty)_   | Supabase service-role key — **never commit, never expose** |
+| `GEMINI_API_KEY`          | _(empty)_     | Google Gemini API key (Phase 4B, server-side — **never commit**) |
+| `GEMINI_MODEL`            | `gemini-4-hydrogen` | Gemini model ID for NLU extraction (Phase 4B) |
 
 Empty Supabase values mean “not configured”: unit tests pass and
 `GET /health/db` returns 503 `not_configured`.
@@ -201,6 +204,7 @@ pytest tests/test_db_integration.py tests/test_booking_integration.py -v
 | GET    | `/health/db` | `{"status": "ok", "database": "connected"}` | 503 `not_configured` / `unavailable` (no credentials leaked) |
 | POST   | `/bookings`  | 201 `{"status":"success","booking_id":...,"booking_status":"PENDING","estimated_price":...}` | 422 `validation_error` (structured `{field,code,message}`), 409 full date (`EVENT_CAPACITY_REACHED`), 202 `human_handoff`, 503 unconfigured DB |
 | POST   | `/conversations/messages` | 201 `{"status":"success","conversation_id":...,"message_id":...,"conversation_status":"active",...}` | 422 `validation_error`, 503 unconfigured/unavailable DB |
+| POST   | `/conversations/ai-messages` | 200 turn / 201 `PENDING` booking created / 202 `human_handoff` | 422 `validation_error`, 503 unconfigured DB or Gemini |
 | GET    | `/conversations/{id}` | 200 conversation metadata + oldest-first messages | 404 `not_found`, 503 unavailable DB |
 
 ## Database setup (manual, Phase 1)

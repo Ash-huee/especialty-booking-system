@@ -1,9 +1,9 @@
-# Phase 1 dependencies.
-# No Gemini, Microsoft Graph, Google Calendar, or Facebook
-# libraries are installed yet. They will be added incrementally.
+# Phase 1-4B dependencies.
+# No Microsoft Graph, Google Calendar, or Facebook libraries are installed yet.
 fastapi
 uvicorn
 pytest
 httpx
 python-dotenv
 supabase
+google-genai>=3.8.0

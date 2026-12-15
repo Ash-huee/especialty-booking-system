@@ -21,6 +21,7 @@ class FakeConversationRepository:
         self.customers: list[dict] = []
         self.conversations: list[dict] = []
         self.messages: list[dict] = []
+        self.drafts: dict[str, dict] = {}
         self._next_id = 2000
         self._clock = 0
 
@@ -56,6 +57,21 @@ class FakeConversationRepository:
         row = {"id": self._new_id("cust"), "name": name, "phone": phone, "email": email}
         self.customers.append(row)
         return row
+
+    def get_customer(self, customer_id: str) -> dict | None:
+        self._maybe_fail("get_customer")
+        for customer in self.customers:
+            if customer.get("id") == customer_id:
+                return customer
+        return None
+
+    def update_customer_email(self, customer_id: str, email: str) -> dict:
+        self._maybe_fail("update_customer_email")
+        for customer in self.customers:
+            if customer.get("id") == customer_id:
+                customer["email"] = email
+                return customer
+        raise RepositoryError("Customer update failed")
 
     # -- conversations ----------------------------------------------------
     def find_active_conversation(
@@ -126,3 +142,14 @@ class FakeConversationRepository:
             if message.get("conversation_id") == conversation_id
         ]
         return sorted(rows, key=lambda row: row["created_at"])
+
+    # -- conversation drafts -----------------------------------------------
+    def get_draft(self, conversation_id: str) -> dict | None:
+        self._maybe_fail("get_draft")
+        return self.drafts.get(conversation_id)
+
+    def upsert_draft(self, conversation_id: str, payload: dict) -> dict:
+        self._maybe_fail("upsert_draft")
+        row = {"conversation_id": conversation_id, **payload}
+        self.drafts[conversation_id] = row
+        return row

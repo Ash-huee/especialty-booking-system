@@ -429,3 +429,59 @@ existing customer, booking, or conversation records:
 * **Additional live finding:** The `packages` table currently has `0` rows
   (`active: 0`); real packages must be seeded in Supabase before Phase 4B
   `EVENT` package presentation/selection can be tested live.
+
+---
+
+## Phase 4B — Gemini NLU, Sample Catalog Migration & AI Conversation Flow
+
+**Date:** 2026-12-16
+
+### Objective
+
+Implement the Phase 4A AI Contract v1 (`docs/ai-contract-v1.md`) and approved
+business decisions using the official `google-genai` SDK (`gemini-4-hydrogen`),
+keeping all business rules, pricing, confirmation state, and `PENDING` booking
+creation deterministic in Python.
+
+### What was implemented
+
+* `database/migrations/002_phase4b_ai_and_catalog.sql`:
+  * Extends `bookings` with `event_type`, `fulfillment_method` (`PICKUP` /
+    `DELIVERY`), `delivery_address`, and `delivery_fee_status`.
+  * Adds `menu_items` table with sample food-tray and individual-meal prices.
+  * Adds `conversation_drafts` table for backend-owned slot collection,
+    `shown_summary_hash`, `confirmation_status`, `clarification_failures`, and
+    `created_booking_id` duplicate-submission lock.
+  * Seeds 3 sample catering packages in `packages` and 6 sample items in
+    `menu_items` (idempotent `ON CONFLICT (name) DO NOTHING`).
+* `app/core/config.py`, `.env.example`, `requirements.txt`:
+  * Added `google-genai>=3.8.0`, `GEMINI_API_KEY`, `GEMINI_MODEL` (default
+    `gemini-4-hydrogen`), and `is_gemini_configured()`.
+* `app/models/customer.py`, `app/models/booking.py`, `app/services/booking_service.py`:
+  * Made `customer_email` nullable at the Pydantic layer (`str | None = ""`),
+    preserved Phase 2/3 backward compatibility, and added
+    `strict_contract=True` validation enforcing mandatory `customer_email`,
+    `event_type` + `package_id` for `EVENT`, and `fulfillment_method` (+
+    `delivery_address` for `DELIVERY`) for `FOOD_ORDER`.
+* `app/integrations/booking_repository.py`, `app/integrations/conversation_repository.py`:
+  * Added active `packages` and `menu_items` catalog reads, customer email
+    update helper, and `conversation_drafts` read/upsert persistence.
+* `app/models/ai_contract.py` & `app/integrations/gemini_client.py`:
+  * Strict Pydantic contract (`extra="forbid"`, no price fields) and
+    `google-genai` `client.interactions.create` wrapper enforcing JSON schema.
+* `app/services/ai_conversation_service.py` & `app/api/routes/conversations.py`:
+  * Added `POST /conversations/ai-messages` delegating to deterministic
+    Python orchestration (one-question-at-a-time prompts, DB catalog pricing,
+    capacity checks, delivery fee `human_handoff`, exact-summary hash lock,
+    material-change invalidation, and `PENDING` booking submission awaiting
+    mandatory staff approval).
+* Tests (`tests/test_ai_contract_models.py`, `tests/test_ai_conversation_flow.py`,
+  `tests/test_ai_conversations_api.py`, plus updated fakes/config tests):
+  * Full `pytest -v`: **98 passed, 0 failed, 4 warnings**.
+
+### Pending manual steps for live Phase 4B verification
+
+* Apply `database/migrations/002_phase4b_ai_and_catalog.sql` in the Supabase
+  SQL Editor.
+* Add `GEMINI_API_KEY` to local `.env` to test live Gemini API extraction via
+  `POST /conversations/ai-messages`.

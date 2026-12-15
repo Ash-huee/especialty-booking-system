@@ -84,6 +84,55 @@ class SupabaseBookingRepository:
         rows = response.data or []
         return rows[0] if rows else None
 
+    def list_active_packages(self) -> list[dict]:
+        """Return all active catering packages ordered by price_per_person."""
+        try:
+            response = (
+                self.client.table("packages")
+                .select("*")
+                .eq("is_active", True)
+                .order("price_per_person", desc=False)
+                .execute()
+            )
+        except Exception as exc:
+            raise RepositoryError("Package list failed") from exc
+        return response.data or []
+
+    def get_package_by_name(self, name: str) -> dict | None:
+        """Return an active package matching `name` case-insensitively."""
+        target = (name or "").strip().lower()
+        if not target:
+            return None
+        for package in self.list_active_packages():
+            if (package.get("name") or "").strip().lower() == target:
+                return package
+        return None
+
+    def list_active_menu_items(self) -> list[dict]:
+        """Return all active food menu items ordered by category and name."""
+        try:
+            response = (
+                self.client.table("menu_items")
+                .select("*")
+                .eq("is_active", True)
+                .order("category", desc=False)
+                .order("name", desc=False)
+                .execute()
+            )
+        except Exception as exc:
+            raise RepositoryError("Menu item list failed") from exc
+        return response.data or []
+
+    def find_menu_item_by_name(self, name: str) -> dict | None:
+        """Return an active menu item matching `name` case-insensitively."""
+        target = (name or "").strip().lower()
+        if not target:
+            return None
+        for item in self.list_active_menu_items():
+            if (item.get("name") or "").strip().lower() == target:
+                return item
+        return None
+
     def get_max_events_per_day(self) -> int:
         """Read business_settings.max_events_per_day (never hard-coded).
 

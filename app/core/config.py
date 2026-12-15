@@ -45,10 +45,18 @@ class Settings:
         self.SUPABASE_SERVICE_ROLE_KEY: str = os.getenv(
             "SUPABASE_SERVICE_ROLE_KEY", ""
         )
+        # Google Gemini API (Phase 4B). Server-side only — never log
+        # or expose GEMINI_API_KEY. Empty string means "not configured".
+        self.GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
+        self.GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-4-hydrogen")
 
     def is_supabase_configured(self) -> bool:
         """Return True only when both Supabase variables are set."""
         return bool(self.SUPABASE_URL and self.SUPABASE_SERVICE_ROLE_KEY)
+
+    def is_gemini_configured(self) -> bool:
+        """Return True when GEMINI_API_KEY is set."""
+        return bool(self.GEMINI_API_KEY)
 
 
 settings = Settings()

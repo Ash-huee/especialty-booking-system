@@ -67,16 +67,25 @@ Not implemented in Phase 0.
 * **Planned (future):** routing between structured buttons and
   natural-language handling, clarifying questions, Gemini interpretation.
 
-### 4. Gemini AI layer — PHASE 4A CONTRACT DEFINED (NOT IMPLEMENTED)
+### 4. Gemini AI layer — IMPLEMENTED IN CODE (Phase 4B; requires `002` migration + `GEMINI_API_KEY` for live use)
 
 * **Phase 4A (`docs/ai-contract-v1.md`):** Defines the strict structured JSON
   contract, 10 intents, ambiguity/one-question-at-a-time rules, required
   customer/event/food-order fields, explicit confirmation lock, and human
   handoff triggers.
-* **Not implemented yet:** No Gemini SDK (`google-genai`), API keys, prompts,
-  or extraction code exist in the repository yet (planned for Phase 4B+).
-* Gemini will never write directly to Supabase or bypass backend validation.
-Placeholder package: `app/integrations/`.
+* **Implemented (Phase 4B):**
+  * `app/models/ai_contract.py` — strict Pydantic schema (`extra="forbid"`)
+    separating explicit `extracted_data` (no price fields) from
+    `inferred_or_unverified`.
+  * `app/integrations/gemini_client.py` — `google-genai` `interactions.create`
+    wrapper with `response_format` JSON schema enforcement.
+  * `app/services/ai_conversation_service.py` + `POST /conversations/ai-messages`
+    — backend-managed slot collection, DB catalog pricing, exact-summary
+    confirmation hash lock, and `BookingService(..., strict_contract=True)`
+    submission (`PENDING`, mandatory staff approval before `CONFIRMED`).
+* **Not implemented yet:** Live `GEMINI_API_KEY` is not configured in `.env`,
+  and `database/migrations/002_phase4b_ai_and_catalog.sql` must be applied in
+  Supabase SQL Editor before live AI conversation persistence.
 
 ### 5. Booking Engine (deterministic) — CURRENTLY IMPLEMENTED (Phase 2 verified)
 
@@ -149,8 +158,8 @@ Not implemented — future phase.
 | `POST /bookings` + repository | IMPLEMENTED (mocked API tests + live DB write/cleanup + live 422 check verified PASS) |
 | Conversation layer + local-test routes | IMPLEMENTED (Phase 3 unit/API tests verified PASS; live `GET /conversations/{id}` 404 & `facebook` 422 verified; `conversations` table reachable) |
 | Conversation manager | PARTIAL (basic `local_test` persistence implemented; AI/draft-state/NL routing future) |
-| Phase 4A AI Contract v1 (`docs/ai-contract-v1.md`) | DOCUMENTED (design contract only; no AI code) |
-| Gemini AI layer (Phase 4B+) | PLANNED / FUTURE |
+| Phase 4A AI Contract v1 (`docs/ai-contract-v1.md`) | DOCUMENTED & APPROVED |
+| Gemini AI layer & `POST /conversations/ai-messages` (Phase 4B) | IMPLEMENTED (98/98 tests pass with mocked Gemini; live Gemini requires `GEMINI_API_KEY` + `002` migration) |
 | Excel integration | PLANNED / FUTURE |
 | Google Calendar integration | PLANNED / FUTURE |
 | Facebook Messenger | PLANNED / FUTURE |
