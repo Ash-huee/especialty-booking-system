@@ -145,6 +145,15 @@ Phase 1 is not complete until a human runs the SQL in Supabase:
 No seed customers, conversations, or bookings are created — only the
 single `business_settings` row.
 
+> **Audit note (2026-12-16):** `database/migrations/001_initial_schema.sql`
+> does not include `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` statements in
+> version control (if RLS is enabled on Supabase, it was configured in the
+> dashboard outside this migration). In addition, Phase 4A (`docs/ai-contract-v1.md`)
+> identifies future `002` migration needs (such as `event_type`,
+> `fulfillment_method`, `delivery_address`, delivery-fee confirmation state,
+> and conversation draft/confirmation state); no schema changes were made in
+> Phase 4A.
+
 ## Verifying the connection (manual step)
 
 1. Copy `.env.example` to `.env` and fill in `SUPABASE_URL` and

@@ -1,8 +1,9 @@
 # Especialty Architecture
 
 This document describes the intended long-term architecture and clearly
-separates what exists today (Phase 3 complete and verified) from what is
-planned for later phases.
+separates what is implemented in code (Phases 0–3), what is specified for
+Phase 4A (`docs/ai-contract-v1.md`, design only), and what is planned for later
+phases (Phase 4B+).
 
 ## Long-term conceptual flow
 
@@ -22,9 +23,11 @@ Database / Excel / Calendar / Notifications
 Reporting
 ```
 
-The key principle: **AI interprets, deterministic code decides.**
-Gemini helps understand what the customer meant; the booking engine
-enforces prices, availability, and rules.
+The key principle: **AI understands, backend decides.**
+Gemini helps understand what the customer meant, classify intent, and ask one
+clarification question at a time; Python validates all fields, enforces prices,
+capacity, and confirmation state, and writes to the database. See
+`docs/ai-contract-v1.md` for the Phase 4A contract.
 
 ## Components
 
@@ -64,13 +67,15 @@ Not implemented in Phase 0.
 * **Planned (future):** routing between structured buttons and
   natural-language handling, clarifying questions, Gemini interpretation.
 
-### 4. Gemini AI layer — PLANNED / FUTURE
+### 4. Gemini AI layer — PHASE 4A CONTRACT DEFINED (NOT IMPLEMENTED)
 
-* Uses Gemini as the LLM to convert free-text messages into
-  structured information (dates, party size, package type, etc.).
-* Never writes directly to bookings; output is validated first.
-
-No real or fake Gemini integration exists in Phase 0.
+* **Phase 4A (`docs/ai-contract-v1.md`):** Defines the strict structured JSON
+  contract, 10 intents, ambiguity/one-question-at-a-time rules, required
+  customer/event/food-order fields, explicit confirmation lock, and human
+  handoff triggers.
+* **Not implemented yet:** No Gemini SDK (`google-genai`), API keys, prompts,
+  or extraction code exist in the repository yet (planned for Phase 4B+).
+* Gemini will never write directly to Supabase or bypass backend validation.
 Placeholder package: `app/integrations/`.
 
 ### 5. Booking Engine (deterministic) — CURRENTLY IMPLEMENTED (Phase 2 verified)
@@ -134,19 +139,20 @@ Not implemented — future phase.
 
 ## Summary: implemented vs. future
 
-| Area | Phase 2 status |
-| ---- | -------------- |
-| FastAPI app + health endpoints | CURRENTLY IMPLEMENTED |
-| Env-based config + basic logging | CURRENTLY IMPLEMENTED (incl. Supabase vars + `.env` loading) |
-| Health tests (pytest) | CURRENTLY IMPLEMENTED |
-| Supabase client + `GET /health/db` + migration SQL | CURRENTLY IMPLEMENTED (verified Phase 1) |
-| Booking engine + models + pricing | CURRENTLY IMPLEMENTED (verified Phase 2) |
-| `POST /bookings` + repository | CURRENTLY IMPLEMENTED (verified Phase 2) |
-| Conversation layer + local-test routes | CURRENTLY IMPLEMENTED (verified Phase 3) |
-| Conversation manager | PARTIAL (basic flow implemented; buttons/NL routing future) |
-| Gemini AI layer | PLANNED / FUTURE |
+| Area | Current status (after Phase 4A documentation) |
+| ---- | ----------------------------------------------- |
+| FastAPI app + health endpoints | IMPLEMENTED (`GET /health` verified; `GET /health/db` fails while configured Supabase host DNS is unreachable) |
+| Env-based config + basic logging | IMPLEMENTED (incl. Supabase vars + `.env` loading) |
+| Unit & API tests (pytest, mocked) | IMPLEMENTED (78 unit/API tests verified passing) |
+| Supabase client + `GET /health/db` + migration SQL | IMPLEMENTED (historical Phase 1–3 verification recorded; live DB unreachable in 2026-12-16 audit) |
+| Booking engine + models + pricing | IMPLEMENTED (Phase 2 unit tests verified; live DB unverified in 2026-12-16 audit) |
+| `POST /bookings` + repository | IMPLEMENTED (mocked API tests verified; live DB unverified in 2026-12-16 audit) |
+| Conversation layer + local-test routes | IMPLEMENTED (Phase 3 unit/API tests verified; live DB unverified in 2026-12-16 audit) |
+| Conversation manager | PARTIAL (basic `local_test` persistence implemented; AI/draft-state/NL routing future) |
+| Phase 4A AI Contract v1 (`docs/ai-contract-v1.md`) | DOCUMENTED (design contract only; no AI code) |
+| Gemini AI layer (Phase 4B+) | PLANNED / FUTURE |
 | Excel integration | PLANNED / FUTURE |
 | Google Calendar integration | PLANNED / FUTURE |
 | Facebook Messenger | PLANNED / FUTURE |
-| Human escalation | PLANNED / FUTURE |
+| Human escalation notifications / workflow | PLANNED / FUTURE (`HUMAN_HANDOFF` status & `human_handoff` state exist; staff alerting future) |
 | Reporting / notifications | PLANNED / FUTURE |

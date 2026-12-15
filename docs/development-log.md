@@ -298,3 +298,99 @@ any AI, channel, or booking-decision logic in this layer.
   engine, which remains the only decider of booking validity.
 
 Phase 3 is accepted and ready for Git checkpoint. No Phase 4 work started.
+
+---
+
+## Project Audit (Phases 0–3) & Phase 4A — AI Contract v1 (DOCUMENTATION ONLY)
+
+**Date:** 2026-12-16
+
+### Objective
+
+Audit the existing Phase 0–3 implementation and live readiness without changing
+application logic or database schema, and define the Phase 4A AI Contract v1 as
+the source of truth for future Gemini integration.
+
+### Audit findings (2026-12-16)
+
+* **Git & repository:** On branch `master`, synchronized with `origin/master`
+  at `8162ec3`, clean working tree prior to Phase 4A documentation edits.
+* **Application startup & `GET /health`:** PASS — FastAPI app starts cleanly
+  via Uvicorn and `TestClient`; `GET /health` returns `200 {"status": "ok"}`
+  and `/openapi.json` exposes `/health`, `/health/db`, `/bookings`,
+  `/conversations/messages`, and `/conversations/{conversation_id}`.
+* **Automated unit & API tests (mocked repositories):** PASS — **78 passed,
+  1 warning** (`StarletteDeprecationWarning` for `httpx`/`httpx2`). All Phase 1
+  config/client/health tests, Phase 2 booking validation/capacity/pricing/API
+  tests, and Phase 3 conversation flow/API tests pass without credentials.
+* **Full `pytest -v` run (80 collected tests):** **1 failed, 78 passed,
+  1 skipped, 3 warnings** in 5.39s:
+  * `tests/test_db_integration.py::test_live_supabase_connection` **FAILED**
+    (`RuntimeError: Supabase query failed` from `httpx.ConnectError: [Errno
+    11001] getaddrinfo failed`). While `github.com` and `supabase.co` resolve
+    normally, the configured `SUPABASE_URL` hostname in local `.env` fails DNS
+    resolution (likely a paused, deleted, or unreachable Supabase project).
+  * `tests/test_booking_integration.py::test_live_food_order_booking`
+    **SKIPPED** because it evaluates `os.getenv("SUPABASE_URL")` at collection
+    time before `app.core.config` runs `load_dotenv()`.
+  * Same 3 pre-existing upstream deprecation warnings (`Starlette` `httpx2`,
+    `supabase` `timeout` and `verify`).
+* **`GET /health/db` (live Supabase check):** FAIL / BLOCKED — returns `503`
+  `{"status": "error", "database": "unavailable", "detail": "Could not reach
+  the database"}` due to the same DNS failure on the configured Supabase
+  hostname (error handling behaves safely without leaking credentials).
+* **Live Phase 2 (`POST /bookings`) & Phase 3 (`POST /conversations/messages`,
+  `GET /conversations/{id}`):** Verified via mocked API tests (PASS); unable to
+  verify against live Supabase while the configured Supabase host is
+  unreachable.
+* **Code & schema gaps identified against Phase 4A requirements:**
+  1. `001_initial_schema.sql` contains no `ENABLE ROW LEVEL SECURITY` statements
+     in version control (if RLS was enabled in Supabase, it was done outside
+     the migration file).
+  2. `customers.email` is nullable in SQL and optional in Phase 2/3 Python
+     validation (`app/models/customer.py`), whereas Phase 4A requires
+     `customer_email` for both `EVENT` and `FOOD_ORDER`.
+  3. `customer_email: str = ""` is non-nullable at the Pydantic layer in
+     `BookingCreateRequest` and `ConversationMessageRequest`.
+  4. `booking_service.py` currently allows `EVENT` bookings without a
+     `package_id`; Phase 4A requires package selection before final `EVENT`
+     submission.
+  5. `001_initial_schema.sql` and `BookingCreateRequest` lack `event_type`,
+     `fulfillment_method` (`PICKUP` / `DELIVERY`), `delivery_address`,
+     delivery-fee confirmation state, a menu-item price catalog, and backend
+     conversation draft/confirmation state.
+  6. Multi-table writes remain non-transactional via the Supabase REST client.
+
+### What was documented in Phase 4A
+
+* Created `docs/ai-contract-v1.md`:
+  * Architecture flow (`Customer Message → Conversation Manager → Gemini →
+    Structured AI Response → Python Validation → Conversation Manager →
+    Customer`) enforcing **AI understands, backend decides**.
+  * 10 intents (`GREETING`, `BOOK_EVENT`, `ORDER_FOOD`, `ASK_PACKAGES`,
+    `ASK_FOOD_ITEMS`, `MODIFY_REQUEST`, `CANCEL_REQUEST`, `GENERAL_INQUIRY`,
+    `HUMAN_HANDOFF`, `UNKNOWN`) with explicit rule that intent ≠ authorization.
+  * Ambiguity handling, one-question-at-a-time rules, mandatory customer
+    contact rules (`name`, `phone`, `email`), 10-step `EVENT` collection order,
+    `FOOD_ORDER` `PICKUP`/`DELIVERY` fulfillment rules (staff delivery-fee
+    confirmation), DB-backed package selection, exact-summary confirmation lock
+    enforced by backend state, `PENDING` preservation, and human handoff triggers.
+  * Strict Draft 2020-12 JSON Schema separating explicit `extracted_data` from
+    `inferred_or_unverified`, plus 12 concrete JSON examples and Python-side
+    safeguards.
+* Updated `README.md`, `docs/architecture.md`, `docs/database.md`,
+  `docs/booking-engine.md`, and `docs/development-log.md`.
+
+### What was intentionally NOT implemented
+
+* No Gemini SDK, API keys, prompt execution, or AI code.
+* No changes to `database/migrations/001_initial_schema.sql`, booking rules,
+  conversation routes, or existing tests.
+* No Facebook Messenger, Google Calendar, Microsoft Excel, SMS, or payment
+  integrations.
+
+### Unresolved business decisions
+
+* Whether staff approval is mandatory before a submitted `PENDING` booking
+  becomes `CONFIRMED` (and how `AWAITING_CONFIRMATION` will be used) remains
+  unresolved and must not be assumed or implemented without approval.

@@ -153,7 +153,12 @@ requirements (e.g. atomic-write RPC, confirmation audit columns).
 
 ## Implemented vs. future
 
-IMPLEMENTED: models, pricing, validation, capacity, customer matching,
-repository, `POST /bookings`, handoff, unit tests, live-test stub.
-FUTURE: Gemini extraction, Messenger/SMS/website, Excel, Calendar, n8n,
-chatbot logic, auth, payments, confirmation flow, reporting.
+IMPLEMENTED (Phase 2): models, pricing, validation, capacity, customer
+matching, repository, `POST /bookings`, handoff, unit tests, live-test stub.
+DOCUMENTED FOR PHASE 4A (`docs/ai-contract-v1.md`, not yet enforced in Phase 2
+code): mandatory `customer_email` for both `EVENT` and `FOOD_ORDER`, required
+package selection before final `EVENT` submission, `event_type`, `FOOD_ORDER`
+`PICKUP`/`DELIVERY` fulfillment + staff delivery-fee confirmation, and
+backend-enforced exact-summary confirmation.
+FUTURE: Gemini extraction (Phase 4B+), Messenger/SMS/website, Excel, Calendar,
+n8n, chatbot logic, auth, payments, staff confirmation workflow, reporting.

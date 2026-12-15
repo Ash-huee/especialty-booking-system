@@ -17,14 +17,21 @@ The long-term goal is to support:
 * Human escalation when AI is uncertain
 * Automated reporting
 
-> **Incremental project:** This repository is currently at **Phase 3 — conversation + messaging foundation (complete and manually verified)**.
-> `GET /health`, `GET /health/db`, `POST /bookings`, `POST /conversations/messages`,
-> and conversation history are implemented and verified against the real
-> Supabase database.
-> Gemini, Facebook, Excel, Google Calendar, SMS, chatbot logic, and AI agents
-> are **not implemented yet**, including no fake/mock versions.
+> **Incremental project:** Phases 0–3 (FastAPI foundation, database schema,
+> deterministic booking engine, and local-test conversation/messaging layer) are
+> implemented in code and covered by 78 passing unit/API tests (mocked repositories).
+> **Phase 4A** (`docs/ai-contract-v1.md`) defines the AI contract and safeguards
+> (**design/documentation only**).
+> Gemini, Facebook Messenger, Excel, Google Calendar, SMS, chatbot logic, and AI
+> agents are **not implemented yet**.
+>
+> **Latest audit status (2026-12-16):** `GET /health` and all 78 mocked unit/API
+> tests pass; however, live Supabase connectivity (`GET /health/db` and
+> `tests/test_db_integration.py`) currently fails DNS resolution
+> (`getaddrinfo failed`) for the configured `SUPABASE_URL` hostname and requires
+> verification against an active Supabase project.
 
-## Current status (Phase 3 — complete and verified)
+## Current status (Phase 3 implemented + Phase 4A documented)
 
 CURRENTLY IMPLEMENTED:
 
@@ -43,12 +50,13 @@ CURRENTLY IMPLEMENTED:
   * Thin routes `POST /conversations/messages` + `GET /conversations/{id}` (`app/api/routes/conversations.py`)
 * Environment-variable configuration incl. Supabase vars + `.env` loading
 * Migration `database/migrations/001_initial_schema.sql` (unchanged, no new migration needed)
-* Unit tests without credentials + separate live-DB tests (skipped by default)
-* Docs: `docs/database.md`, `docs/booking-engine.md`, `docs/conversation-layer.md` (design decisions)
+* Unit tests without credentials + separate live-DB tests (`test_booking_integration.py` skips unless env vars are exported in the shell; `test_db_integration.py` loads `.env`)
+* Docs: `docs/database.md`, `docs/booking-engine.md`, `docs/conversation-layer.md`, `docs/ai-contract-v1.md` (Phase 4A AI contract & audit findings)
 
 PLANNED FOR FUTURE PHASES (intentionally deferred):
 
-* Gemini extraction, Messenger/SMS/website channels, Excel, Calendar, n8n, AI agents, payments, production auth, confirmation flow.
+* Phase 4B+ Gemini structured extraction & conversation orchestration (per `docs/ai-contract-v1.md`)
+* Messenger/SMS/website channels, Excel, Google Calendar, reporting, payments, production auth, staff confirmation workflow.
 
 ## Technology stack
 
@@ -81,9 +89,11 @@ GET /health → {"status": "ok"}            (unchanged)
 GET /health/db → Supabase probe           (Phase 1)
 ```
 
-Future Gemini will read conversation history and produce booking requests —
-it never decides. Full architecture: `docs/architecture.md`.
+Future Gemini integration (Phase 4B+, specified in `docs/ai-contract-v1.md`) will
+understand customer messages and output structured JSON — **Python decides**.
+Full architecture: `docs/architecture.md`.
 Conversation detail: `docs/conversation-layer.md`.
+Phase 4A AI contract: `docs/ai-contract-v1.md`.
 
 ## Installation
 
@@ -256,6 +266,7 @@ especialty/
 │   ├── test_conversation_flow.py
 │   └── test_conversations_api.py
 ├── docs/
+│   ├── ai-contract-v1.md
 │   ├── architecture.md
 │   ├── database.md
 │   ├── booking-engine.md
