@@ -141,13 +141,13 @@ Not implemented — future phase.
 
 | Area | Current status (after Phase 4A documentation) |
 | ---- | ----------------------------------------------- |
-| FastAPI app + health endpoints | IMPLEMENTED (`GET /health` verified; `GET /health/db` fails while configured Supabase host DNS is unreachable) |
+| FastAPI app + health endpoints | IMPLEMENTED (`GET /health` and `GET /health/db` verified PASS) |
 | Env-based config + basic logging | IMPLEMENTED (incl. Supabase vars + `.env` loading) |
 | Unit & API tests (pytest, mocked) | IMPLEMENTED (78 unit/API tests verified passing) |
-| Supabase client + `GET /health/db` + migration SQL | IMPLEMENTED (historical Phase 1–3 verification recorded; live DB unreachable in 2026-12-16 audit) |
-| Booking engine + models + pricing | IMPLEMENTED (Phase 2 unit tests verified; live DB unverified in 2026-12-16 audit) |
-| `POST /bookings` + repository | IMPLEMENTED (mocked API tests verified; live DB unverified in 2026-12-16 audit) |
-| Conversation layer + local-test routes | IMPLEMENTED (Phase 3 unit/API tests verified; live DB unverified in 2026-12-16 audit) |
+| Supabase client + `GET /health/db` + migration SQL | IMPLEMENTED (`GET /health/db` and live integration tests verified PASS; `packages` table currently has 0 rows) |
+| Booking engine + models + pricing | IMPLEMENTED (Phase 2 unit tests + live `test_booking_integration.py` verified PASS) |
+| `POST /bookings` + repository | IMPLEMENTED (mocked API tests + live DB write/cleanup + live 422 check verified PASS) |
+| Conversation layer + local-test routes | IMPLEMENTED (Phase 3 unit/API tests verified PASS; live `GET /conversations/{id}` 404 & `facebook` 422 verified; `conversations` table reachable) |
 | Conversation manager | PARTIAL (basic `local_test` persistence implemented; AI/draft-state/NL routing future) |
 | Phase 4A AI Contract v1 (`docs/ai-contract-v1.md`) | DOCUMENTED (design contract only; no AI code) |
 | Gemini AI layer (Phase 4B+) | PLANNED / FUTURE |

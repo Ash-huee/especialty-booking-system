@@ -1090,6 +1090,6 @@ Before implementing Gemini in Phase 4B+, the following prerequisites identified 
    * `event_type` on `bookings` (or approved mapping to `service_type`).
    * `fulfillment_method` (`PICKUP` / `DELIVERY`), `delivery_address`, and delivery fee confirmation tracking on `bookings`.
    * Backend conversation draft/confirmation state (`conversation_drafts` or equivalent) to enforce one-question-at-a-time memory and exact-summary confirmation locking.
-3. **Package requirement & catalog reads:** Enforce `package_id` requirement for `EVENT` bookings in `BookingService` and add a repository method to list active packages from `packages`.
+3. **Package requirement & catalog reads:** Enforce `package_id` requirement for `EVENT` bookings in `BookingService` and add a repository method to list active packages from `packages`. **Audit note:** As of 2026-12-16, the live `packages` table contains `0` rows (`active: 0`), so real package rows must be seeded in Supabase before live Phase 4B `EVENT` package selection can function.
 4. **Menu / food-item catalog decision:** Decide whether `FOOD_ORDER` items will be backed by a `menu_items` table so Python — not Gemini or callers — supplies authoritative `unit_price`.
 5. **Unresolved business decision (Staff approval):** Confirm whether staff approval is mandatory before a submitted `PENDING` booking becomes `CONFIRMED`, and define how `AWAITING_CONFIRMATION` vs `PENDING` will be used.

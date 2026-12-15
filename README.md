@@ -25,11 +25,12 @@ The long-term goal is to support:
 > Gemini, Facebook Messenger, Excel, Google Calendar, SMS, chatbot logic, and AI
 > agents are **not implemented yet**.
 >
-> **Latest audit status (2026-12-16):** `GET /health` and all 78 mocked unit/API
-> tests pass; however, live Supabase connectivity (`GET /health/db` and
-> `tests/test_db_integration.py`) currently fails DNS resolution
-> (`getaddrinfo failed`) for the configured `SUPABASE_URL` hostname and requires
-> verification against an active Supabase project.
+> **Latest audit status (2026-12-16, updated after Supabase unpause):**
+> `GET /health` (`200 ok`), `GET /health/db` (`200 connected`), all 78 mocked
+> unit/API tests, `tests/test_db_integration.py`, and
+> `tests/test_booking_integration.py` (when `.env` is preloaded) **PASS**.
+> All 7 Supabase tables are reachable (`business_settings` has `Especialty` /
+> `max_events_per_day = 2`; `packages` currently has `0` rows).
 
 ## Current status (Phase 3 implemented + Phase 4A documented)
 

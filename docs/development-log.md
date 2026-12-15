@@ -394,3 +394,32 @@ the source of truth for future Gemini integration.
 * Whether staff approval is mandatory before a submitted `PENDING` booking
   becomes `CONFIRMED` (and how `AWAITING_CONFIRMATION` will be used) remains
   unresolved and must not be assumed or implemented without approval.
+
+### Live verification update (2026-12-16, after Supabase project unpause)
+
+After the user unpaused the Supabase project (which had been paused due to
+inactivity), live database and endpoint checks were re-run without modifying
+existing customer, booking, or conversation records:
+
+* **Full `pytest -v` run:** **79 passed, 1 skipped, 3 warnings** in 4.24s
+  (`tests/test_db_integration.py::test_live_supabase_connection` **PASSED**;
+  `tests/test_booking_integration.py` still skipped at collection time unless
+  `.env` is preloaded before collection).
+* **Live booking integration test (with `.env` preloaded):**
+  `tests/test_booking_integration.py::test_live_food_order_booking` **PASSED**
+  (1 passed, 2 warnings in 3.77s; created and cleaned up its temporary
+  `Live Test` records cleanly).
+* **Health endpoints (Uvicorn):**
+  * `GET /health` → `200 {"status": "ok"}` (**PASS**).
+  * `GET /health/db` → `200 {"status": "ok", "database": "connected"}` (**PASS**).
+* **Live Supabase schema & seed verification (read-only):** All 7 tables are
+  reachable (`customers`: 8, `conversations`: 2, `messages`: 3, `packages`: 0,
+  `bookings`: 8, `booking_items`: 7, `business_settings`: 1 with
+  `Especialty` / `max_events_per_day = 2`).
+* **Non-mutating live route checks:**
+  * `POST /bookings` (invalid payload) → `422 validation_error`.
+  * `POST /conversations/messages` (`channel="facebook"`) → `422 UNSUPPORTED_CHANNEL`.
+  * `GET /conversations/00000000-0000-0000-0000-000000000000` → `404 not_found`.
+* **Additional live finding:** The `packages` table currently has `0` rows
+  (`active: 0`); real packages must be seeded in Supabase before Phase 4B
+  `EVENT` package presentation/selection can be tested live.
