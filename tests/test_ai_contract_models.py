@@ -223,6 +223,10 @@ def test_gemini_client_parses_mocked_interaction_and_rejects_bad_json(monkeypatc
         menu_items=[],
     )
     assert parsed.intent == "GREETING"
+    call_kwargs = client._client.interactions.calls[0]
+    assert call_kwargs["response_format"]["type"] == "text"
+    assert call_kwargs["response_format"]["mime_type"] == "application/json"
+    assert call_kwargs["generation_config"]["thinking_level"] == "low"
 
     client._client.interactions = FakeInteractions('{"intent": "GREETING", "unexpected": 1}')
     with pytest.raises(GeminiClientError) as exc_info:

@@ -133,9 +133,12 @@ class GeminiClient:
                 model=self._model,
                 system_instruction=SYSTEM_INSTRUCTION,
                 input=prompt,
-                response_format=self._schema,
-                response_mime_type="application/json",
-                generation_config={"temperature": 0.1},
+                response_format={
+                    "type": "text",
+                    "mime_type": "application/json",
+                    "schema": self._schema,
+                },
+                generation_config={"thinking_level": "low"},
                 store=False,
             )
             raw_text = getattr(interaction, "output_text", None)

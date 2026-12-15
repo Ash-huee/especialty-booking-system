@@ -479,9 +479,21 @@ creation deterministic in Python.
   `tests/test_ai_conversations_api.py`, plus updated fakes/config tests):
   * Full `pytest -v`: **98 passed, 0 failed, 4 warnings**.
 
-### Pending manual steps for live Phase 4B verification
+### Live Phase 4B verification (2026-12-16)
 
-* Apply `database/migrations/002_phase4b_ai_and_catalog.sql` in the Supabase
-  SQL Editor.
-* Add `GEMINI_API_KEY` to local `.env` to test live Gemini API extraction via
-  `POST /conversations/ai-messages`.
+* Applied `database/migrations/002_phase4b_ai_and_catalog.sql` in Supabase and
+  configured `GEMINI_API_KEY` in local `.env`.
+* Verified live Supabase catalog & state tables: 3 active sample `packages`,
+  6 active sample `menu_items`, and `conversation_drafts` reachable.
+* Verified `GeminiClient` against live `gemini-4-hydrogen` (`v1`
+  `response_format` with `type="text"`, `mime_type="application/json"`, and
+  `generation_config={"thinking_level": "low"}`):
+  * `"Hi, good morning!"` → `GREETING`.
+  * `"I want chicken meals for 30 people."` → `UNKNOWN` with
+    `possible_intents=["BOOK_EVENT", "ORDER_FOOD"]` and clarification question.
+  * `"I want to book wedding catering on 2026-12-20 at 18:00 at Grand Oak Hall for 40 guests."` →
+    `BOOK_EVENT` with all explicit fields extracted cleanly.
+* Verified live end-to-end `POST /conversations/ai-messages` (`200`, `ASK_PACKAGES`
+  returning seeded DB packages) and `GET /conversations/{id}` (`200`,
+  `['customer', 'assistant']`), followed by FK-safe cleanup of test records.
+* Full `pytest -v` after final edit: **98 passed, 0 failed, 4 warnings**.

@@ -20,16 +20,10 @@ The long-term goal is to support:
 > **Incremental project:** Phases 0–3 and **Phase 4B** (Gemini NLU structured
 > extraction, backend draft/confirmation state, strict booking gate, and
 > `POST /conversations/ai-messages`) are implemented and covered by **98 passing
-> tests** (including live Supabase connectivity & live booking integration tests).
+> tests** plus live verification against Supabase (`002` migration applied) and
+> Google Gemini (`gemini-4-hydrogen`).
 > Facebook Messenger, Excel, Google Calendar, SMS, payments, and the staff
 > approval workflow remain **planned for future phases**.
->
-> **Phase 4B manual setup required for live AI testing:**
-> 1. Apply `database/migrations/002_phase4b_ai_and_catalog.sql` in the Supabase
->    SQL Editor (adds Phase 4B columns, `menu_items`, `conversation_drafts`, and
->    sample package/menu prices).
-> 2. Set `GEMINI_API_KEY` in local `.env` (leave empty to keep unit tests running
->    without credentials).
 
 ## Current status (Phase 3 implemented + Phase 4A documented)
 
