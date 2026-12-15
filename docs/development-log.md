@@ -389,11 +389,17 @@ the source of truth for future Gemini integration.
 * No Facebook Messenger, Google Calendar, Microsoft Excel, SMS, or payment
   integrations.
 
-### Unresolved business decisions
+### Approved business decisions (2026-12-16)
 
-* Whether staff approval is mandatory before a submitted `PENDING` booking
-  becomes `CONFIRMED` (and how `AWAITING_CONFIRMATION` will be used) remains
-  unresolved and must not be assumed or implemented without approval.
+1. **Mandatory staff approval:** Staff approval is **mandatory** before a
+   submitted `PENDING` booking becomes `CONFIRMED` (automated flows must never
+   auto-confirm bookings).
+2. **Sample pricing catalog:** Because this is a sample automation system,
+   sample backend prices (sample packages and sample food-item prices) will be
+   used for Phase 4B+.
+3. **Email timing:** `customer_email` may be omitted on initial conversation
+   messages (`POST /conversations/messages`), and is **mandatory** before
+   final booking/order submission (`EVENT` and `FOOD_ORDER`).
 
 ### Live verification update (2026-12-16, after Supabase project unpause)
 

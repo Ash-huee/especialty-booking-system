@@ -143,7 +143,7 @@ For **both** `EVENT` bookings and `FOOD_ORDER` orders, all three customer contac
 
 > **Do not change the database schema in Phase 4A.** The gaps below are recorded as required implementation work for Phase 4B+:
 
-1. **`app/models/customer.py` (Phase 2/3):** Currently `normalize_customer_data()` converts blank `customer_email` to `None`, and `validate_customer()` only checks email format when `customer.email is not None`. Future Phase 4B+ booking validation must **require** a non-empty, valid `customer_email` for both `EVENT` and `FOOD_ORDER`.
+1. **`app/models/customer.py` (Phase 2/3):** Currently `normalize_customer_data()` converts blank `customer_email` to `None`, and `validate_customer()` only checks email format when `customer.email is not None`. Per the approved Phase 4A rule, initial conversation messages (`POST /conversations/messages`) may continue omitting `customer_email`, while Phase 4B+ booking/order validation must **require** a non-empty, valid `customer_email` before final `EVENT` or `FOOD_ORDER` submission.
 2. **Request-model nullability (`app/models/booking.py`, `app/models/conversation.py`):** `customer_email: str = ""` is currently non-nullable at the Pydantic layer, so an explicit JSON `null` fails Pydantic shape validation rather than returning structured `{field, code, message}` errors. Updating this to `str | None = ""` should be evaluated when revising customer validation.
 3. **`database/migrations/001_initial_schema.sql` (`customers` table):** `customers.email` is `TEXT` (nullable). This remains compatible with channel-first conversations (e.g., future Facebook Messenger where a customer initially only has a `facebook_id`), so keeping `customers.email` nullable in PostgreSQL while enforcing `customer_email` requirement in Python before booking/order creation avoids blocking initial chat persistence. If strict SQL-level enforcement is ever desired for all customers, a future migration (`002_...sql`) would be required and would need to account for pre-email Messenger users.
 
@@ -306,8 +306,8 @@ For `FOOD_ORDER`:
 * **No automatic `CONFIRMED` status:** Do **not** introduce or auto-assign `CONFIRMED` (or `AWAITING_CONFIRMATION`) without a separately approved business workflow.
 * **Customer messaging:** Assistant replies after submission must accurately state that the booking *request* has been submitted as pending review/confirmation, not that the event is guaranteed.
 
-> **IMPORTANT UNRESOLVED BUSINESS DECISION:**
-> Whether staff approval is mandatory before a submitted `PENDING` booking becomes `CONFIRMED` has **not yet been finalized** (nor has the exact role of `AWAITING_CONFIRMATION` in `001_initial_schema.sql`). Do **not** assume or implement an approval workflow until business owners decide this policy.
+> **APPROVED BUSINESS DECISION (2026-12-16):**
+> Staff approval is **mandatory** before any submitted `PENDING` booking becomes `CONFIRMED`. The AI and automated booking submission flow must never set `CONFIRMED`. Staff approval workflow implementation (and exact transition rules for `AWAITING_CONFIRMATION` vs `PENDING`) is deferred to a future phase after Phase 4A.
 
 ---
 
@@ -1085,11 +1085,11 @@ Customer: `"Can you arrange something nice for me next month?"`
 
 Before implementing Gemini in Phase 4B+, the following prerequisites identified during the Phase 4A audit must be addressed and approved:
 
-1. **Mandatory email enforcement:** Update booking/order customer validation so `customer_email` is required for both `EVENT` and `FOOD_ORDER` (and review `customer_email` nullability in Pydantic request models).
+1. **Mandatory email at booking submission (omit before submission allowed):** Keep `customer_email` optional during initial channel contact (`POST /conversations/messages`), while enforcing non-empty valid `customer_email` before final `EVENT` or `FOOD_ORDER` submission (and review `customer_email` nullability in Pydantic request models).
 2. **Database migration (`002_...sql`):** Plan schema additions for:
    * `event_type` on `bookings` (or approved mapping to `service_type`).
    * `fulfillment_method` (`PICKUP` / `DELIVERY`), `delivery_address`, and delivery fee confirmation tracking on `bookings`.
    * Backend conversation draft/confirmation state (`conversation_drafts` or equivalent) to enforce one-question-at-a-time memory and exact-summary confirmation locking.
-3. **Package requirement & catalog reads:** Enforce `package_id` requirement for `EVENT` bookings in `BookingService` and add a repository method to list active packages from `packages`. **Audit note:** As of 2026-12-16, the live `packages` table contains `0` rows (`active: 0`), so real package rows must be seeded in Supabase before live Phase 4B `EVENT` package selection can function.
-4. **Menu / food-item catalog decision:** Decide whether `FOOD_ORDER` items will be backed by a `menu_items` table so Python — not Gemini or callers — supplies authoritative `unit_price`.
-5. **Unresolved business decision (Staff approval):** Confirm whether staff approval is mandatory before a submitted `PENDING` booking becomes `CONFIRMED`, and define how `AWAITING_CONFIRMATION` vs `PENDING` will be used.
+3. **Package requirement & sample catalog reads:** Enforce `package_id` requirement for `EVENT` bookings in `BookingService` and add a repository method to list active packages from `packages`. **Audit note:** As of 2026-12-16, the live `packages` table contains `0` rows (`active: 0`); per business approval, sample packages and sample prices will be created for this sample automation before live Phase 4B `EVENT` selection.
+4. **Menu / food-item sample prices:** Create sample backend-backed food item prices (e.g., seeded `menu_items` or sample backend price catalog) for this sample automation so Python — not Gemini — supplies authoritative `unit_price`.
+5. **Mandatory staff approval:** Preserve `PENDING` on automated submission; implement explicit staff approval (`PENDING` → `CONFIRMED`) only in a dedicated staff-workflow phase (staff approval is mandatory).
