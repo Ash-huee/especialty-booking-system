@@ -67,6 +67,21 @@ class SupabaseBookingRepository:
             raise RepositoryError("Customer creation failed")
         return rows[0]
 
+    def get_customer(self, customer_id: str) -> dict | None:
+        """Return a customer row by id, or None."""
+        try:
+            response = (
+                self.client.table("customers")
+                .select("*")
+                .eq("id", customer_id)
+                .limit(1)
+                .execute()
+            )
+        except Exception as exc:
+            raise RepositoryError("Customer lookup failed") from exc
+        rows = response.data or []
+        return rows[0] if rows else None
+
     # -- packages / settings ----------------------------------------------
 
     def get_package(self, package_id: str) -> dict | None:
@@ -200,3 +215,69 @@ class SupabaseBookingRepository:
         except Exception as exc:
             raise RepositoryError("Booking items creation failed") from exc
         return response.data or []
+
+    def get_booking(self, booking_id: str) -> dict | None:
+        """Return a booking row by id, or None when not found."""
+        try:
+            response = (
+                self.client.table("bookings")
+                .select("*")
+                .eq("id", booking_id)
+                .limit(1)
+                .execute()
+            )
+        except Exception as exc:
+            raise RepositoryError("Booking lookup failed") from exc
+        rows = response.data or []
+        return rows[0] if rows else None
+
+    def list_bookings(
+        self,
+        *,
+        status: str | None = None,
+        booking_type: str | None = None,
+        event_date: str | None = None,
+    ) -> list[dict]:
+        """Return bookings filtered optionally by status, type, or event_date."""
+        try:
+            query = self.client.table("bookings").select("*")
+            if status:
+                query = query.eq("status", status)
+            if booking_type:
+                query = query.eq("booking_type", booking_type)
+            if event_date:
+                query = query.eq("event_date", event_date)
+            response = query.order("created_at", desc=True).execute()
+        except Exception as exc:
+            raise RepositoryError("Booking list failed") from exc
+        return response.data or []
+
+    def list_booking_items(self, booking_id: str) -> list[dict]:
+        """Return all line items for a booking."""
+        try:
+            response = (
+                self.client.table("booking_items")
+                .select("*")
+                .eq("booking_id", booking_id)
+                .order("created_at", desc=False)
+                .execute()
+            )
+        except Exception as exc:
+            raise RepositoryError("Booking items lookup failed") from exc
+        return response.data or []
+
+    def update_booking(self, booking_id: str, fields: dict) -> dict:
+        """Update specific fields on a booking row and return it."""
+        try:
+            response = (
+                self.client.table("bookings")
+                .update(fields)
+                .eq("id", booking_id)
+                .execute()
+            )
+        except Exception as exc:
+            raise RepositoryError("Booking update failed") from exc
+        rows = response.data or []
+        if not rows:
+            raise RepositoryError("Booking update failed")
+        return rows[0]

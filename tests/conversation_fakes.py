@@ -108,6 +108,13 @@ class FakeConversationRepository:
                 return conversation
         return None
 
+    def list_conversations(self, *, status: str | None = None) -> list[dict]:
+        self._maybe_fail("list_conversations")
+        rows = list(self.conversations)
+        if status:
+            rows = [c for c in rows if c.get("status") == status]
+        return sorted(rows, key=lambda c: c.get("updated_at", ""), reverse=True)
+
     def update_conversation_status(
         self, conversation_id: str, status: str
     ) -> dict:

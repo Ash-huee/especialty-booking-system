@@ -59,6 +59,7 @@ class BookingCreateRequest(BaseModel):
     estimated_price: Decimal | None = None
     fulfillment_method: str | None = None
     delivery_address: str | None = None
+    delivery_fee: Decimal | None = None
     delivery_fee_status: str | None = None
     # Nullable on purpose: "no special requests" is valid for both types.
     special_requests: str | None = None

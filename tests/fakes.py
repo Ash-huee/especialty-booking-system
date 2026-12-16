@@ -99,6 +99,13 @@ class FakeBookingRepository:
         self.created_customers.append(row)
         return row
 
+    def get_customer(self, customer_id: str) -> dict | None:
+        self._maybe_fail("get_customer")
+        for customer in self.customers + self.created_customers:
+            if customer.get("id") == customer_id:
+                return customer
+        return None
+
     # -- packages / menu / settings --------------------------------------
     def get_package(self, package_id: str) -> dict | None:
         self._maybe_fail("get_package")
@@ -150,6 +157,46 @@ class FakeBookingRepository:
         rows = [{**item, "booking_id": booking_id} for item in items]
         self.created_items.extend(rows)
         return rows
+
+    def get_booking(self, booking_id: str) -> dict | None:
+        self._maybe_fail("get_booking")
+        for booking in self.created_bookings:
+            if booking.get("id") == booking_id:
+                return booking
+        return None
+
+    def list_bookings(
+        self,
+        *,
+        status: str | None = None,
+        booking_type: str | None = None,
+        event_date: str | None = None,
+    ) -> list[dict]:
+        self._maybe_fail("list_bookings")
+        rows = list(self.created_bookings)
+        if status:
+            rows = [r for r in rows if r.get("status") == status]
+        if booking_type:
+            rows = [r for r in rows if r.get("booking_type") == booking_type]
+        if event_date:
+            rows = [r for r in rows if r.get("event_date") == event_date]
+        return list(reversed(rows))
+
+    def list_booking_items(self, booking_id: str) -> list[dict]:
+        self._maybe_fail("list_booking_items")
+        return [
+            item
+            for item in self.created_items
+            if item.get("booking_id") == booking_id
+        ]
+
+    def update_booking(self, booking_id: str, fields: dict) -> dict:
+        self._maybe_fail("update_booking")
+        for booking in self.created_bookings:
+            if booking.get("id") == booking_id:
+                booking.update(fields)
+                return booking
+        raise RepositoryError("Booking update failed")
 
 
 def active_package(price: str = "25.50") -> dict:

@@ -131,13 +131,18 @@ No real or fake Excel integration exists in Phase 0.
 
 No real or fake Calendar integration exists in Phase 0.
 
-### 9. Human escalation — PLANNED / FUTURE
+### 9. Staff Approval & Human Escalation — IMPLEMENTED (Phase 4C)
 
-* When AI confidence is low or a rule cannot be satisfied safely,
-  the conversation is handed to a human staff member.
-* Requires conversation state + staff notification channel.
-
-Not implemented — future phase.
+* **Implemented:** `app/services/staff_service.py` + `app/api/routes/staff.py`
+  (`/staff/bookings/*` and `/staff/conversations/*`, protected by `X-Staff-Key`
+  matching `STAFF_API_KEY`).
+* Enforces mandatory staff approval (`PENDING`/`HUMAN_HANDOFF` → `CONFIRMED`),
+  terminal `CANCELLED`/`COMPLETED` transitions, `DELIVERY` fee confirmation
+  (blocking approval until fee is confirmed and recomputing `estimated_price`),
+  `human_handoff` queue listing/replies, and finalizing `DELIVERY` drafts into
+  `PENDING` bookings.
+* **Planned (future):** Automated staff push/email notifications and multi-user
+  RBAC.
 
 ### 10. Reporting — PLANNED / FUTURE
 
@@ -159,9 +164,9 @@ Not implemented — future phase.
 | Conversation layer + local-test routes | IMPLEMENTED (Phase 3 unit/API tests verified PASS; live `GET /conversations/{id}` 404 & `facebook` 422 verified; `conversations` table reachable) |
 | Conversation manager | PARTIAL (basic `local_test` persistence implemented; AI/draft-state/NL routing future) |
 | Phase 4A AI Contract v1 (`docs/ai-contract-v1.md`) | DOCUMENTED & APPROVED |
-| Gemini AI layer & `POST /conversations/ai-messages` (Phase 4B) | IMPLEMENTED (98/98 tests pass with mocked Gemini; live Gemini requires `GEMINI_API_KEY` + `002` migration) |
+| Gemini AI layer & `POST /conversations/ai-messages` (Phase 4B) | IMPLEMENTED (live Gemini + Supabase verified) |
+| Staff approval, delivery-fee & handoff workflow (`/staff/*`, Phase 4C) | IMPLEMENTED (unit/API tests verified; requires `003` migration + `STAFF_API_KEY` for live use) |
 | Excel integration | PLANNED / FUTURE |
 | Google Calendar integration | PLANNED / FUTURE |
 | Facebook Messenger | PLANNED / FUTURE |
-| Human escalation notifications / workflow | PLANNED / FUTURE (`HUMAN_HANDOFF` status & `human_handoff` state exist; staff alerting future) |
 | Reporting / notifications | PLANNED / FUTURE |

@@ -49,6 +49,9 @@ class Settings:
         # or expose GEMINI_API_KEY. Empty string means "not configured".
         self.GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
         self.GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-4-hydrogen")
+        # Staff Workflow API key (Phase 4C). Server-side only — never log
+        # or expose STAFF_API_KEY. Empty string means "not configured".
+        self.STAFF_API_KEY: str = os.getenv("STAFF_API_KEY", "")
 
     def is_supabase_configured(self) -> bool:
         """Return True only when both Supabase variables are set."""
@@ -57,6 +60,10 @@ class Settings:
     def is_gemini_configured(self) -> bool:
         """Return True when GEMINI_API_KEY is set."""
         return bool(self.GEMINI_API_KEY)
+
+    def is_staff_configured(self) -> bool:
+        """Return True when STAFF_API_KEY is set."""
+        return bool(self.STAFF_API_KEY)
 
 
 settings = Settings()

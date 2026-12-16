@@ -17,15 +17,18 @@ The long-term goal is to support:
 * Human escalation when AI is uncertain
 * Automated reporting
 
-> **Incremental project:** Phases 0–3 and **Phase 4B** (Gemini NLU structured
-> extraction, backend draft/confirmation state, strict booking gate, and
-> `POST /conversations/ai-messages`) are implemented and covered by **98 passing
-> tests** plus live verification against Supabase (`002` migration applied) and
-> Google Gemini (`gemini-4-hydrogen`).
-> Facebook Messenger, Excel, Google Calendar, SMS, payments, and the staff
-> approval workflow remain **planned for future phases**.
+> **Incremental project:** Phases 0–4C (FastAPI foundation, database schema,
+> deterministic booking engine, conversation layer, Gemini NLU endpoint
+> `POST /conversations/ai-messages`, and **Phase 4C staff approval, delivery-fee
+> confirmation & handoff workflow**) are implemented in code.
+> Facebook Messenger, Excel, Google Calendar, SMS, and payment processing remain
+> **planned for future phases**.
+>
+> **Phase 4C manual setup for live staff routes:** Apply
+> `database/migrations/003_phase4c_staff_workflow.sql` in Supabase SQL Editor and
+> set `STAFF_API_KEY` in local `.env`.
 
-## Current status (Phase 3 implemented + Phase 4A documented)
+## Current status (Phases 0–4C implemented)
 
 CURRENTLY IMPLEMENTED:
 
@@ -44,15 +47,14 @@ CURRENTLY IMPLEMENTED:
   * Thin routes `POST /conversations/messages` + `GET /conversations/{id}` (`app/api/routes/conversations.py`)
 * Environment-variable configuration incl. Supabase vars + `.env` loading
 * Migration `database/migrations/001_initial_schema.sql` (unchanged, no new migration needed)
-* Phase 4B AI conversation orchestration (implemented, local-test channel):
-  * Strict AI contract models (`app/models/ai_contract.py`) + Gemini client (`app/integrations/gemini_client.py` using `google-genai`)
-  * Orchestrator (`app/services/ai_conversation_service.py`) — one-question-at-a-time slot collection, DB catalog pricing, exact-summary confirmation lock, `PENDING` submission with mandatory staff approval
-  * Endpoint `POST /conversations/ai-messages` (`app/api/routes/conversations.py`)
-  * Migration `database/migrations/002_phase4b_ai_and_catalog.sql` (sample `packages` + `menu_items` + `conversation_drafts` + Phase 4B `bookings` columns)
+* Phase 4C staff review, approval & handoff workflow (implemented, protected by `X-Staff-Key`):
+  * Staff models & deterministic workflow (`app/models/staff.py`, `app/services/staff_service.py`) — `PENDING` → `CONFIRMED` mandatory approval, `CANCELLED` / `COMPLETED` transitions, `DELIVERY` fee confirmation + recomputed total, `human_handoff` queue replies & draft finalization
+  * Staff routes (`app/api/routes/staff.py`) — `/staff/bookings/*` and `/staff/conversations/*`
+  * Migration `database/migrations/003_phase4c_staff_workflow.sql` (`delivery_fee`, `staff_notes`, `reviewed_by`, `reviewed_at`)
 
 PLANNED FOR FUTURE PHASES (intentionally deferred):
 
-* Messenger/SMS/website channels, Excel, Google Calendar, reporting, payments, production auth, staff approval workflow (`PENDING` → `CONFIRMED`).
+* Messenger/SMS/website channels, Excel, Google Calendar, reporting, payments, multi-user RBAC.
 
 ## Technology stack
 
@@ -168,6 +170,7 @@ Supported variables (see `app/core/config.py`):
 | `SUPABASE_SERVICE_ROLE_KEY` | _(empty)_   | Supabase service-role key — **never commit, never expose** |
 | `GEMINI_API_KEY`          | _(empty)_     | Google Gemini API key (Phase 4B, server-side — **never commit**) |
 | `GEMINI_MODEL`            | `gemini-4-hydrogen` | Gemini model ID for NLU extraction (Phase 4B) |
+| `STAFF_API_KEY`           | _(empty)_     | Staff API key (`X-Staff-Key` header for `/staff/*` routes, Phase 4C) |
 
 Empty Supabase values mean “not configured”: unit tests pass and
 `GET /health/db` returns 503 `not_configured`.
@@ -200,6 +203,15 @@ pytest tests/test_db_integration.py tests/test_booking_integration.py -v
 | POST   | `/conversations/messages` | 201 `{"status":"success","conversation_id":...,"message_id":...,"conversation_status":"active",...}` | 422 `validation_error`, 503 unconfigured/unavailable DB |
 | POST   | `/conversations/ai-messages` | 200 turn / 201 `PENDING` booking created / 202 `human_handoff` | 422 `validation_error`, 503 unconfigured DB or Gemini |
 | GET    | `/conversations/{id}` | 200 conversation metadata + oldest-first messages | 404 `not_found`, 503 unavailable DB |
+| GET    | `/staff/bookings` | 200 filtered booking list (`X-Staff-Key`) | 401 auth, 503 unconfigured/unavailable |
+| GET    | `/staff/bookings/{id}` | 200 booking + customer + items (`X-Staff-Key`) | 401 auth, 404 not found, 503 unavailable |
+| POST   | `/staff/bookings/{id}/approve` | 200 `CONFIRMED` booking (`X-Staff-Key`) | 401 auth, 404/409/422, 503 unavailable |
+| POST   | `/staff/bookings/{id}/cancel` | 200 `CANCELLED` booking (`X-Staff-Key`) | 401 auth, 404/422, 503 unavailable |
+| POST   | `/staff/bookings/{id}/complete` | 200 `COMPLETED` booking (`X-Staff-Key`) | 401 auth, 404/422, 503 unavailable |
+| POST   | `/staff/bookings/{id}/delivery-fee` | 200 confirmed `delivery_fee` + recomputed total | 401 auth, 404/422, 503 unavailable |
+| GET    | `/staff/conversations` | 200 conversations queue (`X-Staff-Key`) | 401 auth, 503 unavailable |
+| POST   | `/staff/conversations/{id}/reply` | 200 staff reply stored + optional status change | 401 auth, 404/422, 503 unavailable |
+| POST   | `/staff/conversations/{id}/delivery-booking` | 201 `PENDING` delivery booking from draft | 401 auth, 404/422, 503 unavailable |
 
 ## Database setup (manual, Phase 1)
 

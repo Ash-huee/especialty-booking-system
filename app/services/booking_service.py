@@ -272,6 +272,19 @@ def create_booking(
                     message="Delivery address is required for DELIVERY food orders.",
                 )
             )
+    if request.delivery_fee is not None:
+        try:
+            fee_dec = pricing_service.to_decimal(request.delivery_fee)
+        except ValueError:
+            fee_dec = Decimal("-1")
+        if fee_dec < 0:
+            errors.append(
+                ValidationError(
+                    field="delivery_fee",
+                    code="INVALID_DELIVERY_FEE",
+                    message="Delivery fee cannot be negative.",
+                )
+            )
 
     if errors:
         return BookingValidationFailure(errors=errors)
@@ -342,6 +355,11 @@ def create_booking(
 
     # -- 7. deterministic pricing ----------------------------------------------
     estimated: Decimal | None = None
+    clean_delivery_fee: Decimal | None = None
+    if request.delivery_fee is not None:
+        clean_delivery_fee = pricing_service.money(
+            pricing_service.to_decimal(request.delivery_fee)
+        )
     if booking_type == "EVENT" and package is not None:
         estimated = pricing_service.calculate_event_price(
             request.guest_count or 0,
@@ -349,6 +367,8 @@ def create_booking(
         )
     elif booking_type == "FOOD_ORDER":
         estimated = pricing_service.calculate_food_order_total(request.booking_items)
+        if raw_fulfillment == "DELIVERY" and clean_delivery_fee is not None:
+            estimated = pricing_service.money(estimated + clean_delivery_fee)
     estimated_str = str(estimated) if estimated is not None else None
 
     # -- 8. customer matching (deterministic, no AI) ------------------------------
@@ -391,6 +411,10 @@ def create_booking(
             if raw_fulfillment == "DELIVERY"
             else "NOT_APPLICABLE"
         )
+    if clean_delivery_fee is not None:
+        payload["delivery_fee"] = str(clean_delivery_fee)
+        if raw_fulfillment == "DELIVERY" and request.delivery_fee_status is None:
+            payload["delivery_fee_status"] = "CONFIRMED"
     try:
         booking_row = repository.create_booking(payload)
         booking_id = booking_row.get("id")

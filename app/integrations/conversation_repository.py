@@ -157,6 +157,17 @@ class ConversationRepository:
         rows = response.data or []
         return rows[0] if rows else None
 
+    def list_conversations(self, *, status: str | None = None) -> list[dict]:
+        """Return conversations ordered by most recently updated first."""
+        try:
+            query = self.client.table("conversations").select("*")
+            if status:
+                query = query.eq("status", status)
+            response = query.order("updated_at", desc=True).execute()
+        except Exception as exc:
+            raise RepositoryError("Conversation list failed") from exc
+        return response.data or []
+
     def update_conversation_status(
         self, conversation_id: str, status: str
     ) -> dict:

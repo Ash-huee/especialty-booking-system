@@ -497,3 +497,50 @@ creation deterministic in Python.
   returning seeded DB packages) and `GET /conversations/{id}` (`200`,
   `['customer', 'assistant']`), followed by FK-safe cleanup of test records.
 * Full `pytest -v` after final edit: **98 passed, 0 failed, 4 warnings**.
+
+---
+
+## Phase 4C — Staff Approval, Delivery Fee Confirmation & Handoff Workflow
+
+**Date:** 2026-12-16
+
+### Objective
+
+Implement the mandatory staff-approval lifecycle (`PENDING` → `CONFIRMED` /
+`CANCELLED` / `COMPLETED`), `DELIVERY` fee confirmation + total recomputation,
+and `human_handoff` conversation queue resolution (`/staff/*` routes protected
+by `X-Staff-Key`).
+
+### What was implemented
+
+* `database/migrations/003_phase4c_staff_workflow.sql`:
+  * Adds `delivery_fee`, `staff_notes`, `reviewed_by`, and `reviewed_at` columns
+    to `bookings` with non-negative `CHECK (delivery_fee >= 0)`.
+* `app/core/config.py` & `.env.example`:
+  * Added `STAFF_API_KEY` and `is_staff_configured()`.
+* `app/models/booking.py` & `app/services/booking_service.py`:
+  * Added optional `delivery_fee` (`Decimal`) support with deterministic sum
+    (`items_total + delivery_fee`) when finalizing `DELIVERY` orders.
+* `app/integrations/booking_repository.py` & `app/integrations/conversation_repository.py`:
+  * Added `get_booking`, `list_bookings`, `list_booking_items`, `update_booking`,
+    `get_customer`, and `list_conversations`.
+* `app/models/staff.py`, `app/services/staff_service.py`, `app/api/routes/staff.py`, `app/main.py`:
+  * Protected `/staff/*` endpoints (`APIKeyHeader` `X-Staff-Key` with
+    `hmac.compare_digest`).
+  * `GET /staff/bookings`, `GET /staff/bookings/{id}`,
+    `POST /staff/bookings/{id}/approve`, `POST /staff/bookings/{id}/cancel`,
+    `POST /staff/bookings/{id}/complete`, `POST /staff/bookings/{id}/delivery-fee`,
+    `GET /staff/conversations`, `POST /staff/conversations/{id}/reply`, and
+    `POST /staff/conversations/{id}/delivery-booking`.
+  * Enforces `DELIVERY_FEE_REQUIRED` before approving `DELIVERY` orders,
+    event capacity guard on approval, terminal `CANCELLED`/`COMPLETED` guards,
+    and duplicate-booking prevention on draft finalization.
+* Tests (`tests/test_staff_workflow.py`, `tests/test_staff_api.py`, plus updated
+  fakes & `test_config.py`):
+  * All unit, API, and live integration tests verified passing.
+
+### Pending manual steps for live Phase 4C usage
+
+* Apply `database/migrations/003_phase4c_staff_workflow.sql` in the Supabase
+  SQL Editor.
+* Add `STAFF_API_KEY=<your-staff-secret>` to local `.env`.

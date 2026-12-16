@@ -15,6 +15,7 @@ def test_defaults_without_env(monkeypatch) -> None:
     monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    monkeypatch.delenv("STAFF_API_KEY", raising=False)
 
     settings = Settings()
 
@@ -27,6 +28,8 @@ def test_defaults_without_env(monkeypatch) -> None:
     assert settings.GEMINI_API_KEY == ""
     assert settings.GEMINI_MODEL == "gemini-4-hydrogen"
     assert settings.is_gemini_configured() is False
+    assert settings.STAFF_API_KEY == ""
+    assert settings.is_staff_configured() is False
 
 
 def test_loads_values_from_env(monkeypatch) -> None:
@@ -38,6 +41,7 @@ def test_loads_values_from_env(monkeypatch) -> None:
     monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "dummy-key-for-test")
     monkeypatch.setenv("GEMINI_API_KEY", "dummy-gemini-key")
     monkeypatch.setenv("GEMINI_MODEL", "gemini-4-neon")
+    monkeypatch.setenv("STAFF_API_KEY", "dummy-staff-key")
 
     settings = Settings()
 
@@ -50,6 +54,8 @@ def test_loads_values_from_env(monkeypatch) -> None:
     assert settings.GEMINI_API_KEY == "dummy-gemini-key"
     assert settings.GEMINI_MODEL == "gemini-4-neon"
     assert settings.is_gemini_configured() is True
+    assert settings.STAFF_API_KEY == "dummy-staff-key"
+    assert settings.is_staff_configured() is True
 
 
 def test_supabase_needs_both_values(monkeypatch) -> None:
