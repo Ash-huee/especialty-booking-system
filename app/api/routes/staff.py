@@ -13,12 +13,13 @@ from fastapi.responses import JSONResponse
 from fastapi.security import APIKeyHeader
 
 from app.core.config import settings
-from app.integrations import supabase_client
+from app.integrations import facebook_client, supabase_client
 from app.integrations.booking_repository import (
     RepositoryError,
     SupabaseBookingRepository,
 )
 from app.integrations.conversation_repository import ConversationRepository
+from app.integrations.facebook_client import FacebookClientError
 from app.models.staff import (
     StaffBookingActionResult,
     StaffBookingDecisionRequest,
@@ -67,6 +68,30 @@ def get_conversation_repository():
     if client is None:
         return None
     return ConversationRepository(client)
+
+
+def get_messenger_client():
+    """Build the production Facebook Messenger client (monkeypatched in tests)."""
+    return facebook_client.get_facebook_client()
+
+
+def _deliver_staff_reply_to_facebook(
+    conversation: dict, text: str, conv_repo
+) -> None:
+    """Best-effort delivery of a staff reply when the thread is on Facebook."""
+    if conversation.get("channel") != "facebook":
+        return
+    messenger = get_messenger_client()
+    if messenger is None:
+        return
+    customer = conv_repo.get_customer(conversation.get("customer_id", ""))
+    psid = (customer or {}).get("facebook_id")
+    if not psid:
+        return
+    try:
+        messenger.send_text_message(psid, text)
+    except FacebookClientError:
+        logger.exception("Failed delivering staff reply to Facebook Messenger")
 
 
 def _map_result(result) -> JSONResponse:
@@ -317,6 +342,10 @@ def reply_staff_conversation(
             request.new_status,
             repo,
         )
+        if isinstance(result, StaffConversationReplyResult):
+            _deliver_staff_reply_to_facebook(
+                result.conversation, result.message.get("message", ""), repo
+            )
         return _map_result(result)
     except RepositoryError:
         logger.exception("Staff conversation reply failed")
@@ -345,6 +374,10 @@ def create_staff_delivery_booking(
         result = staff_service.create_delivery_booking_from_draft(
             conversation_id, request, conv_repo, book_repo
         )
+        if isinstance(result, StaffDeliveryBookingResult):
+            _deliver_staff_reply_to_facebook(
+                result.conversation, result.message.get("message", ""), conv_repo
+            )
         return _map_result(result)
     except RepositoryError:
         logger.exception("Staff delivery booking creation failed")

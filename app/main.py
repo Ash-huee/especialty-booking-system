@@ -4,7 +4,7 @@ import logging
 
 from fastapi import FastAPI
 
-from app.api.routes import bookings, conversations, db_health, health, staff
+from app.api.routes import bookings, conversations, db_health, health, staff, webhooks
 from app.core.config import settings
 
 # Basic logging setup: enough to see startup and request info in development.
@@ -25,6 +25,7 @@ app.include_router(db_health.router)
 app.include_router(bookings.router)
 app.include_router(conversations.router)
 app.include_router(staff.router)
+app.include_router(webhooks.router)
 
 logger.info(
     "Starting %s (env=%s, debug=%s)",

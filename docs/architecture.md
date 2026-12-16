@@ -31,14 +31,13 @@ capacity, and confirmation state, and writes to the database. See
 
 ## Components
 
-### 1. Channel layer — PLANNED / FUTURE
+### 1. Channel layer — FACEBOOK MESSENGER IMPLEMENTED (Phase 4D)
 
 Entry points where customers talk to the system:
 
-* Facebook Messenger (primary planned channel)
-* Possibly web chat / other channels later
-
-Not implemented in Phase 0.
+* **Implemented (`local_test`):** `POST /conversations/messages` and `POST /conversations/ai-messages`.
+* **Implemented (`facebook`, Phase 4D):** `GET /webhooks/facebook` (Meta challenge handshake) and `POST /webhooks/facebook` (`X-Hub-Signature-256` verified incoming Messenger events → Gemini AI orchestrator → outbound Graph Send API replies via `app/integrations/facebook_client.py`).
+* **Planned (future):** Website chat, SMS, and other channels.
 
 ### 2. API layer — CURRENTLY IMPLEMENTED (Phase 2)
 
@@ -166,7 +165,7 @@ Not implemented — future phase.
 | Phase 4A AI Contract v1 (`docs/ai-contract-v1.md`) | DOCUMENTED & APPROVED |
 | Gemini AI layer & `POST /conversations/ai-messages` (Phase 4B) | IMPLEMENTED (live Gemini + Supabase verified) |
 | Staff approval, delivery-fee & handoff workflow (`/staff/*`, Phase 4C) | IMPLEMENTED (unit/API tests verified; requires `003` migration + `STAFF_API_KEY` for live use) |
+| Facebook Messenger (`/webhooks/facebook`, Phase 4D) | IMPLEMENTED (unit/API tests verified; requires Meta tokens in `.env` for live use) |
 | Excel integration | PLANNED / FUTURE |
 | Google Calendar integration | PLANNED / FUTURE |
-| Facebook Messenger | PLANNED / FUTURE |
 | Reporting / notifications | PLANNED / FUTURE |

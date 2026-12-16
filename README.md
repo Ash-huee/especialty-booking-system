@@ -17,18 +17,19 @@ The long-term goal is to support:
 * Human escalation when AI is uncertain
 * Automated reporting
 
-> **Incremental project:** Phases 0–4C (FastAPI foundation, database schema,
+> **Incremental project:** Phases 0–4D (FastAPI foundation, database schema,
 > deterministic booking engine, conversation layer, Gemini NLU endpoint
-> `POST /conversations/ai-messages`, and **Phase 4C staff approval, delivery-fee
-> confirmation & handoff workflow**) are implemented in code.
-> Facebook Messenger, Excel, Google Calendar, SMS, and payment processing remain
-> **planned for future phases**.
+> `POST /conversations/ai-messages`, Phase 4C `/staff/*` approval & handoff
+> workflow, and **Phase 4D Facebook Messenger webhook integration**) are
+> implemented in code.
+> Excel, Google Calendar, SMS, and payment processing remain **planned for future
+> phases**.
 >
-> **Phase 4C manual setup for live staff routes:** Apply
-> `database/migrations/003_phase4c_staff_workflow.sql` in Supabase SQL Editor and
-> set `STAFF_API_KEY` in local `.env`.
+> **Manual env setup for live optional features:**
+> * Phase 4C `/staff/*`: apply `003_phase4c_staff_workflow.sql` and set `STAFF_API_KEY` in `.env`.
+> * Phase 4D `/webhooks/facebook`: set `FACEBOOK_VERIFY_TOKEN`, `FACEBOOK_APP_SECRET`, and `FACEBOOK_PAGE_ACCESS_TOKEN` in `.env` (no new migration needed).
 
-## Current status (Phases 0–4C implemented)
+## Current status (Phases 0–4D implemented)
 
 CURRENTLY IMPLEMENTED:
 
@@ -52,9 +53,14 @@ CURRENTLY IMPLEMENTED:
   * Staff routes (`app/api/routes/staff.py`) — `/staff/bookings/*` and `/staff/conversations/*`
   * Migration `database/migrations/003_phase4c_staff_workflow.sql` (`delivery_fee`, `staff_notes`, `reviewed_by`, `reviewed_at`)
 
+* Phase 4D Facebook Messenger webhook integration (implemented, `channel="facebook"`):
+  * Signature verification (`X-Hub-Signature-256`) & Graph Send API client (`app/integrations/facebook_client.py`)
+  * Webhook routes (`GET /webhooks/facebook`, `POST /webhooks/facebook` in `app/api/routes/webhooks.py`)
+  * PSID customer resolution (`find_or_create_facebook_customer`) + outbound Messenger delivery for AI replies and `/staff/conversations/{id}/*` replies
+
 PLANNED FOR FUTURE PHASES (intentionally deferred):
 
-* Messenger/SMS/website channels, Excel, Google Calendar, reporting, payments, multi-user RBAC.
+* Excel, Google Calendar, SMS/website channels, reporting, payments, multi-user RBAC.
 
 ## Technology stack
 
@@ -171,6 +177,10 @@ Supported variables (see `app/core/config.py`):
 | `GEMINI_API_KEY`          | _(empty)_     | Google Gemini API key (Phase 4B, server-side — **never commit**) |
 | `GEMINI_MODEL`            | `gemini-4-hydrogen` | Gemini model ID for NLU extraction (Phase 4B) |
 | `STAFF_API_KEY`           | _(empty)_     | Staff API key (`X-Staff-Key` header for `/staff/*` routes, Phase 4C) |
+| `FACEBOOK_VERIFY_TOKEN`   | _(empty)_     | Meta webhook verification token (`GET /webhooks/facebook`, Phase 4D) |
+| `FACEBOOK_APP_SECRET`     | _(empty)_     | Meta app secret for `X-Hub-Signature-256` verification (Phase 4D) |
+| `FACEBOOK_PAGE_ACCESS_TOKEN` | _(empty)_  | Meta Page access token for outbound Messenger replies (Phase 4D) |
+| `FACEBOOK_GRAPH_API_VERSION` | `v22.0`    | Meta Graph API version (Phase 4D) |
 
 Empty Supabase values mean “not configured”: unit tests pass and
 `GET /health/db` returns 503 `not_configured`.
@@ -212,6 +222,8 @@ pytest tests/test_db_integration.py tests/test_booking_integration.py -v
 | GET    | `/staff/conversations` | 200 conversations queue (`X-Staff-Key`) | 401 auth, 503 unavailable |
 | POST   | `/staff/conversations/{id}/reply` | 200 staff reply stored + optional status change | 401 auth, 404/422, 503 unavailable |
 | POST   | `/staff/conversations/{id}/delivery-booking` | 201 `PENDING` delivery booking from draft | 401 auth, 404/422, 503 unavailable |
+| GET    | `/webhooks/facebook` | 200 plain-text `hub.challenge` | 403 invalid verify token, 503 unconfigured |
+| POST   | `/webhooks/facebook` | 200 `{"status":"ok","processed":...}` + Messenger reply | 400 invalid JSON, 403 invalid signature, 503 unconfigured |
 
 ## Database setup (manual, Phase 1)
 

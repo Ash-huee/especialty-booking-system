@@ -23,8 +23,10 @@ STATUS_CLOSED = "closed"
 STATUS_HUMAN_HANDOFF = "human_handoff"
 CONVERSATION_STATUSES = {STATUS_ACTIVE, STATUS_CLOSED, STATUS_HUMAN_HANDOFF}
 
-# Only the local-test channel is implemented in Phase 3.
+# Local-test HTTP endpoints accept local_test only; Facebook Messenger arrives
+# through the verified /webhooks/facebook route (Phase 4D).
 CHANNEL_LOCAL_TEST = "local_test"
+CHANNEL_FACEBOOK = "facebook"
 SUPPORTED_CHANNELS = {CHANNEL_LOCAL_TEST}
 
 # Senders used in Phase 3 & 4B. 'assistant' is used by Gemini/AI-assisted replies.

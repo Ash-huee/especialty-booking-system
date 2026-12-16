@@ -23,6 +23,7 @@ from app.models.ai_contract import AIContractResponse
 from app.models.booking import BookingCreateRequest, BookingItemInput, ValidationError
 from app.models.conversation import (
     AIConversationMessageResult,
+    CHANNEL_FACEBOOK,
     ConversationError,
     ConversationValidationFailure,
     STATUS_HUMAN_HANDOFF,
@@ -39,7 +40,10 @@ from app.services.booking_service import (
     BookingSuccess,
     BookingValidationFailure,
 )
-from app.services.customer_service import find_or_create_customer
+from app.services.customer_service import (
+    find_or_create_customer,
+    find_or_create_facebook_customer,
+)
 
 MAX_CLARIFICATION_FAILURES = 3
 
@@ -292,7 +296,7 @@ def handle_ai_message(
     booking_repo,
     gemini_client,
 ) -> AIConversationMessageResult | ConversationValidationFailure | ConversationError:
-    """Process one customer message through Gemini NLU and deterministic Python gates."""
+    """Process one local-test customer message through Gemini NLU and Python gates."""
     # -- 1. Validate request (email MAY be omitted before booking submission) ---
     customer = normalize_customer_data(customer_name, customer_phone, customer_email)
     errors: list[ValidationError] = validate_customer(customer, require_email=False)
@@ -304,7 +308,6 @@ def handle_ai_message(
     clean_channel = conversation_service.normalize_channel(channel)
 
     try:
-        # -- 2. Persist customer, conversation, and customer message ------------
         customer_row, created_new_customer = find_or_create_customer(
             customer, conversation_repo
         )
@@ -312,10 +315,116 @@ def handle_ai_message(
             customer_row = conversation_repo.update_customer_email(
                 customer_row["id"], customer.email
             )
+        return _process_customer_turn(
+            customer_row=customer_row,
+            created_new_customer=created_new_customer,
+            channel=clean_channel,
+            message_text=message_text,
+            conversation_repo=conversation_repo,
+            booking_repo=booking_repo,
+            gemini_client=gemini_client,
+        )
+    except RepositoryError:
+        return ConversationError()
 
+
+def handle_facebook_message(
+    *,
+    facebook_id: str,
+    message_text: str,
+    conversation_repo,
+    booking_repo,
+    gemini_client,
+    customer_name: str | None = None,
+) -> AIConversationMessageResult | ConversationValidationFailure | ConversationError:
+    """Process one verified Facebook Messenger message via facebook_id (PSID)."""
+    errors = message_service.validate_message_text(message_text)
+    if not (facebook_id or "").strip():
+        errors.append(
+            ValidationError(
+                field="facebook_id",
+                code="REQUIRED_FACEBOOK_ID",
+                message="Facebook sender ID is required.",
+            )
+        )
+    if errors:
+        return ConversationValidationFailure(errors=errors)
+
+    try:
+        customer_row, created_new_customer = find_or_create_facebook_customer(
+            facebook_id, conversation_repo, name=customer_name
+        )
+        return _process_customer_turn(
+            customer_row=customer_row,
+            created_new_customer=created_new_customer,
+            channel=CHANNEL_FACEBOOK,
+            message_text=message_text,
+            conversation_repo=conversation_repo,
+            booking_repo=booking_repo,
+            gemini_client=gemini_client,
+        )
+    except RepositoryError:
+        return ConversationError()
+
+
+def handle_facebook_unsupported_attachment(
+    *,
+    facebook_id: str,
+    conversation_repo,
+) -> AIConversationMessageResult | ConversationError:
+    """Politely respond when a Messenger user sends media/attachments without text."""
+    try:
+        customer_row, created_new_customer = find_or_create_facebook_customer(
+            facebook_id, conversation_repo
+        )
         conversation, created_new_conversation = (
             conversation_service.find_or_open_conversation(
-                customer_row["id"], clean_channel, conversation_repo
+                customer_row["id"], CHANNEL_FACEBOOK, conversation_repo
+            )
+        )
+        customer_msg_row = message_service.store_customer_message(
+            conversation["id"],
+            "[Customer sent an attachment without text]",
+            conversation_repo,
+        )
+        return _persist_and_reply(
+            conversation_id=conversation["id"],
+            customer_id=customer_row["id"],
+            customer_message_id=customer_msg_row["id"],
+            reply_text=(
+                "I can currently read text messages only. Please type your "
+                "request, or let me know if you would like to speak with a staff member."
+            ),
+            intent="UNKNOWN",
+            conversation_status=conversation.get("status", "active"),
+            confirmation_status="NONE",
+            missing_fields=[],
+            requires_human=False,
+            handoff_reason=None,
+            created_new_conversation=created_new_conversation,
+            created_new_customer=created_new_customer,
+            conversation_repo=conversation_repo,
+        )
+    except RepositoryError:
+        return ConversationError()
+
+
+def _process_customer_turn(
+    *,
+    customer_row: dict,
+    created_new_customer: bool,
+    channel: str,
+    message_text: str,
+    conversation_repo,
+    booking_repo,
+    gemini_client,
+) -> AIConversationMessageResult | ConversationError:
+    """Shared channel-agnostic AI orchestration (local_test and facebook)."""
+    try:
+        # -- 2. Persist conversation and customer message -----------------------
+        conversation, created_new_conversation = (
+            conversation_service.find_or_open_conversation(
+                customer_row["id"], channel, conversation_repo
             )
         )
         conversation_id = conversation["id"]
@@ -327,8 +436,10 @@ def handle_ai_message(
         history = message_service.get_history(conversation_id, conversation_repo)
         draft = conversation_repo.get_draft(conversation_id) or {}
         draft_data: dict = dict(draft.get("draft_data") or {})
-        draft_data.setdefault("customer_name", customer_row.get("name"))
-        draft_data.setdefault("customer_phone", customer_row.get("phone"))
+        if customer_row.get("name") and not draft_data.get("customer_name"):
+            draft_data["customer_name"] = customer_row.get("name")
+        if customer_row.get("phone") and not draft_data.get("customer_phone"):
+            draft_data["customer_phone"] = customer_row.get("phone")
         if customer_row.get("email") and not draft_data.get("customer_email"):
             draft_data["customer_email"] = customer_row.get("email")
 
@@ -743,23 +854,32 @@ def handle_ai_message(
         validation_notice: str | None = None
 
         # Merge customer contact updates (email strictly validated in Python).
+        contact_updates: dict = {}
         if ext.customer_name and ext.customer_name.strip():
-            draft_data["customer_name"] = ext.customer_name.strip()
+            clean_name = ext.customer_name.strip()
+            draft_data["customer_name"] = clean_name
+            if not customer_row.get("name"):
+                contact_updates["name"] = clean_name
         if ext.customer_phone and ext.customer_phone.strip():
-            draft_data["customer_phone"] = ext.customer_phone.strip()
+            clean_phone = ext.customer_phone.strip()
+            draft_data["customer_phone"] = clean_phone
+            if not customer_row.get("phone"):
+                contact_updates["phone"] = clean_phone
         if ext.customer_email is not None and ext.customer_email.strip():
             candidate_email = ext.customer_email.strip()
             if is_valid_email(candidate_email):
                 draft_data["customer_email"] = candidate_email
                 if not customer_row.get("email"):
-                    customer_row = conversation_repo.update_customer_email(
-                        customer_row["id"], candidate_email
-                    )
+                    contact_updates["email"] = candidate_email
             else:
                 validation_notice = (
                     "That email address format looks invalid. "
                     "Please provide a valid email address (for example, name@example.com)."
                 )
+        if contact_updates:
+            customer_row = conversation_repo.update_customer_contact(
+                customer_row["id"], contact_updates
+            )
 
         if ext.special_instructions and ext.special_instructions.strip():
             draft_data["special_instructions"] = ext.special_instructions.strip()

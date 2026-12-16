@@ -81,10 +81,55 @@ class ConversationRepository:
 
     def update_customer_email(self, customer_id: str, email: str) -> dict:
         """Update a customer's email address when collected during chat."""
+        return self.update_customer_contact(customer_id, {"email": email})
+
+    def find_customer_by_facebook_id(self, facebook_id: str) -> dict | None:
+        """Return the first customer with this exact Facebook PSID, or None."""
         try:
             response = (
                 self.client.table("customers")
-                .update({"email": email})
+                .select("*")
+                .eq("facebook_id", facebook_id)
+                .limit(1)
+                .execute()
+            )
+        except Exception as exc:
+            raise RepositoryError("Customer lookup failed") from exc
+        rows = response.data or []
+        return rows[0] if rows else None
+
+    def create_facebook_customer(
+        self, facebook_id: str, name: str | None = None
+    ) -> dict:
+        """Insert a customer row anchored by facebook_id (phone/email nullable)."""
+        payload: dict = {"facebook_id": facebook_id}
+        if name:
+            payload["name"] = name
+        try:
+            response = self.client.table("customers").insert(payload).execute()
+        except Exception as exc:
+            raise RepositoryError("Customer creation failed") from exc
+        rows = response.data or []
+        if not rows or "id" not in rows[0]:
+            raise RepositoryError("Customer creation failed")
+        return rows[0]
+
+    def update_customer_contact(self, customer_id: str, fields: dict) -> dict:
+        """Update contact fields (name/phone/email) on a customer row."""
+        allowed = {
+            k: v
+            for k, v in fields.items()
+            if k in {"name", "phone", "email"} and v is not None
+        }
+        if not allowed:
+            existing = self.get_customer(customer_id)
+            if existing is None:
+                raise RepositoryError("Customer lookup failed")
+            return existing
+        try:
+            response = (
+                self.client.table("customers")
+                .update(allowed)
                 .eq("id", customer_id)
                 .execute()
             )

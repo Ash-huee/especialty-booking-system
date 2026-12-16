@@ -67,9 +67,36 @@ class FakeConversationRepository:
 
     def update_customer_email(self, customer_id: str, email: str) -> dict:
         self._maybe_fail("update_customer_email")
+        return self.update_customer_contact(customer_id, {"email": email})
+
+    def find_customer_by_facebook_id(self, facebook_id: str) -> dict | None:
+        self._maybe_fail("find_customer_by_facebook_id")
+        for customer in self.customers:
+            if customer.get("facebook_id") == facebook_id:
+                return customer
+        return None
+
+    def create_facebook_customer(
+        self, facebook_id: str, name: str | None = None
+    ) -> dict:
+        self._maybe_fail("create_facebook_customer")
+        row = {
+            "id": self._new_id("cust"),
+            "name": name,
+            "phone": None,
+            "email": None,
+            "facebook_id": facebook_id,
+        }
+        self.customers.append(row)
+        return row
+
+    def update_customer_contact(self, customer_id: str, fields: dict) -> dict:
+        self._maybe_fail("update_customer_contact")
         for customer in self.customers:
             if customer.get("id") == customer_id:
-                customer["email"] = email
+                for k in ("name", "phone", "email"):
+                    if k in fields and fields[k] is not None:
+                        customer[k] = fields[k]
                 return customer
         raise RepositoryError("Customer update failed")
 

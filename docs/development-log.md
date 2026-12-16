@@ -544,3 +544,45 @@ by `X-Staff-Key`).
 * Apply `database/migrations/003_phase4c_staff_workflow.sql` in the Supabase
   SQL Editor.
 * Add `STAFF_API_KEY=<your-staff-secret>` to local `.env`.
+
+---
+
+## Phase 4D — Facebook Messenger Webhook Integration
+
+**Date:** 2026-12-16
+
+### Objective
+
+Connect Facebook Messenger (`channel="facebook"`) to the Phase 4B Gemini AI
+orchestrator and Phase 4C staff reply workflow with Meta webhook verification
+and `X-Hub-Signature-256` request signing — without breaking `local_test`
+channel boundaries and without requiring a new SQL migration (`001` already
+includes `customers.facebook_id` and `conversations.channel='facebook'`).
+
+### What was implemented
+
+* `app/core/config.py` & `.env.example`:
+  * Added `FACEBOOK_VERIFY_TOKEN`, `FACEBOOK_APP_SECRET`,
+    `FACEBOOK_PAGE_ACCESS_TOKEN`, and `FACEBOOK_GRAPH_API_VERSION` (`v22.0`).
+* `app/integrations/facebook_client.py`:
+  * `verify_hub_signature` (timing-safe HMAC-SHA256 `X-Hub-Signature-256`).
+  * `extract_messaging_events` (skips `is_echo`, `delivery`, `read`; supports
+    text, postbacks, and flags attachment-only messages).
+  * `FacebookMessengerClient` (`httpx.post` to Meta Graph Send API using
+    `Authorization: Bearer`, splitting replies under 2000 chars, masking token
+    on errors).
+* `app/integrations/conversation_repository.py` & `app/services/customer_service.py`:
+  * Added `find_customer_by_facebook_id`, `create_facebook_customer`,
+    `update_customer_contact`, and `find_or_create_facebook_customer`.
+* `app/services/ai_conversation_service.py`:
+  * Extracted shared `_process_customer_turn` used by both `local_test`
+    (`handle_ai_message`) and `facebook` (`handle_facebook_message`), plus
+    `handle_facebook_unsupported_attachment`.
+  * Persists newly collected `customer_name`, `customer_phone`, and valid
+    `customer_email` onto PSID-anchored customer records.
+* `app/api/routes/webhooks.py`, `app/api/routes/staff.py`, `app/main.py`:
+  * Added `GET /webhooks/facebook` and `POST /webhooks/facebook`.
+  * Added best-effort Messenger outbound delivery when staff replies or
+    finalizes a delivery booking on a `facebook` conversation.
+* Tests (`tests/test_facebook_webhook.py`, updated fakes & `test_config.py`):
+  * All unit, webhook, staff, and live integration tests verified passing.

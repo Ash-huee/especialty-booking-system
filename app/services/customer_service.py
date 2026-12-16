@@ -41,3 +41,26 @@ def find_or_create_customer(customer: CustomerData, repository) -> tuple[dict, b
         raise
     except Exception as exc:
         raise RepositoryError("Customer resolution failed") from exc
+
+
+def find_or_create_facebook_customer(
+    facebook_id: str, repository, name: str | None = None
+) -> tuple[dict, bool]:
+    """Return (customer row, created_new) matched strictly by exact facebook_id."""
+    clean_psid = (facebook_id or "").strip()
+    if not clean_psid:
+        raise RepositoryError("Facebook ID is required")
+    try:
+        existing = repository.find_customer_by_facebook_id(clean_psid)
+        if existing is None:
+            existing = repository.create_facebook_customer(clean_psid, name=name)
+            created_new = True
+        else:
+            created_new = False
+        if not existing.get("id"):
+            raise RepositoryError("Customer record has no id")
+        return existing, created_new
+    except RepositoryError:
+        raise
+    except Exception as exc:
+        raise RepositoryError("Facebook customer resolution failed") from exc

@@ -16,6 +16,10 @@ def test_defaults_without_env(monkeypatch) -> None:
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_MODEL", raising=False)
     monkeypatch.delenv("STAFF_API_KEY", raising=False)
+    monkeypatch.delenv("FACEBOOK_VERIFY_TOKEN", raising=False)
+    monkeypatch.delenv("FACEBOOK_APP_SECRET", raising=False)
+    monkeypatch.delenv("FACEBOOK_PAGE_ACCESS_TOKEN", raising=False)
+    monkeypatch.delenv("FACEBOOK_GRAPH_API_VERSION", raising=False)
 
     settings = Settings()
 
@@ -30,6 +34,9 @@ def test_defaults_without_env(monkeypatch) -> None:
     assert settings.is_gemini_configured() is False
     assert settings.STAFF_API_KEY == ""
     assert settings.is_staff_configured() is False
+    assert settings.is_facebook_webhook_configured() is False
+    assert settings.is_facebook_send_configured() is False
+    assert settings.FACEBOOK_GRAPH_API_VERSION == "v22.0"
 
 
 def test_loads_values_from_env(monkeypatch) -> None:
@@ -42,6 +49,9 @@ def test_loads_values_from_env(monkeypatch) -> None:
     monkeypatch.setenv("GEMINI_API_KEY", "dummy-gemini-key")
     monkeypatch.setenv("GEMINI_MODEL", "gemini-4-neon")
     monkeypatch.setenv("STAFF_API_KEY", "dummy-staff-key")
+    monkeypatch.setenv("FACEBOOK_VERIFY_TOKEN", "fb-verify")
+    monkeypatch.setenv("FACEBOOK_APP_SECRET", "fb-secret")
+    monkeypatch.setenv("FACEBOOK_PAGE_ACCESS_TOKEN", "fb-page-token")
 
     settings = Settings()
 
@@ -56,6 +66,8 @@ def test_loads_values_from_env(monkeypatch) -> None:
     assert settings.is_gemini_configured() is True
     assert settings.STAFF_API_KEY == "dummy-staff-key"
     assert settings.is_staff_configured() is True
+    assert settings.is_facebook_webhook_configured() is True
+    assert settings.is_facebook_send_configured() is True
 
 
 def test_supabase_needs_both_values(monkeypatch) -> None:

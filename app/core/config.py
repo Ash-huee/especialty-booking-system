@@ -52,6 +52,16 @@ class Settings:
         # Staff Workflow API key (Phase 4C). Server-side only — never log
         # or expose STAFF_API_KEY. Empty string means "not configured".
         self.STAFF_API_KEY: str = os.getenv("STAFF_API_KEY", "")
+        # Facebook Messenger (Phase 4D). Server-side only — never log
+        # or expose tokens/secrets. Empty string means "not configured".
+        self.FACEBOOK_VERIFY_TOKEN: str = os.getenv("FACEBOOK_VERIFY_TOKEN", "")
+        self.FACEBOOK_APP_SECRET: str = os.getenv("FACEBOOK_APP_SECRET", "")
+        self.FACEBOOK_PAGE_ACCESS_TOKEN: str = os.getenv(
+            "FACEBOOK_PAGE_ACCESS_TOKEN", ""
+        )
+        self.FACEBOOK_GRAPH_API_VERSION: str = os.getenv(
+            "FACEBOOK_GRAPH_API_VERSION", "v22.0"
+        )
 
     def is_supabase_configured(self) -> bool:
         """Return True only when both Supabase variables are set."""
@@ -64,6 +74,14 @@ class Settings:
     def is_staff_configured(self) -> bool:
         """Return True when STAFF_API_KEY is set."""
         return bool(self.STAFF_API_KEY)
+
+    def is_facebook_webhook_configured(self) -> bool:
+        """Return True when verify token and app secret are set."""
+        return bool(self.FACEBOOK_VERIFY_TOKEN and self.FACEBOOK_APP_SECRET)
+
+    def is_facebook_send_configured(self) -> bool:
+        """Return True when Page access token is set."""
+        return bool(self.FACEBOOK_PAGE_ACCESS_TOKEN)
 
 
 settings = Settings()
