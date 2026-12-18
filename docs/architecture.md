@@ -116,19 +116,25 @@ Entry points where customers talk to the system:
 * Application source of truth for customers, bookings, orders, messages.
 * Supabase/PostgreSQL is the intended backend.
 
-### 7. Microsoft Excel integration — PLANNED / FUTURE
+### 7. Microsoft Excel integration — IMPLEMENTED (Phase 4E)
 
-* Staff-facing booking records in Excel (via Microsoft Graph or export).
-* The database remains the source of truth; Excel is a view/reporting aid.
+* **Implemented (`GET /staff/exports/bookings.xlsx`):** `app/services/excel_service.py`
+  generates a formatted 3-sheet `.xlsx` workbook (`Bookings`, `Booking Items`,
+  `Summary`) using `openpyxl` directly from PostgreSQL records.
+* **Implemented (optional Graph sync):** `app/integrations/ms_excel_client.py` +
+  `POST /staff/exports/excel-sync` pushes rows to an Excel Online table when
+  Microsoft Graph credentials are configured.
+* The database remains the sole source of truth; Excel is an export/view layer.
 
-No real or fake Excel integration exists in Phase 0.
+### 8. Google Calendar integration — IMPLEMENTED (Phase 4E)
 
-### 8. Google Calendar integration — PLANNED / FUTURE
-
-* Creates/updates calendar events for confirmed bookings.
-* Handles scheduling conflicts and reminders.
-
-No real or fake Calendar integration exists in Phase 0.
+* **Implemented:** `app/integrations/google_calendar_client.py` syncs
+  `CONFIRMED` `EVENT` bookings on staff approval (`POST /staff/bookings/{id}/approve`)
+  and deletes events on cancellation (`POST /staff/bookings/{id}/cancel`), plus
+  explicit `POST /staff/bookings/{id}/calendar-sync` (tracking
+  `google_calendar_event_id` and `calendar_sync_status` via `004` migration).
+* Calendar failures are recorded safely (`FAILED`) without rolling back the
+  authoritative PostgreSQL booking.
 
 ### 9. Staff Approval & Human Escalation — IMPLEMENTED (Phase 4C)
 
@@ -143,12 +149,12 @@ No real or fake Calendar integration exists in Phase 0.
 * **Planned (future):** Automated staff push/email notifications and multi-user
   RBAC.
 
-### 10. Reporting — PLANNED / FUTURE
+### 10. Reporting — IMPLEMENTED (Phase 4E)
 
-* Automated reports (bookings per day, revenue, popular packages, etc.).
-* Built on top of database records.
-
-Not implemented — future phase.
+* **Implemented:** `app/services/reporting_service.py` + `GET /staff/reports/summary`
+  computes `Decimal`-safe `confirmed_revenue`, `pending_pipeline_value`,
+  `counts_by_status`, `counts_by_type`, `bookings_per_day`, `popular_packages`,
+  and `active_handoff_conversations` directly from PostgreSQL records.
 
 ## Summary: implemented vs. future
 
@@ -166,6 +172,6 @@ Not implemented — future phase.
 | Gemini AI layer & `POST /conversations/ai-messages` (Phase 4B) | IMPLEMENTED (live Gemini + Supabase verified) |
 | Staff approval, delivery-fee & handoff workflow (`/staff/*`, Phase 4C) | IMPLEMENTED (unit/API tests verified; requires `003` migration + `STAFF_API_KEY` for live use) |
 | Facebook Messenger (`/webhooks/facebook`, Phase 4D) | IMPLEMENTED (unit/API tests verified; requires Meta tokens in `.env` for live use) |
-| Excel integration | PLANNED / FUTURE |
-| Google Calendar integration | PLANNED / FUTURE |
-| Reporting / notifications | PLANNED / FUTURE |
+| Excel integration (`GET /staff/exports/bookings.xlsx`, Phase 4E) | IMPLEMENTED (`openpyxl` `.xlsx` export + optional Graph sync; unit/API verified) |
+| Google Calendar integration (Phase 4E) | IMPLEMENTED (unit/API verified; requires `004` migration + service account for live sync) |
+| Reporting (`GET /staff/reports/summary`, Phase 4E) | IMPLEMENTED (unit/API verified) |

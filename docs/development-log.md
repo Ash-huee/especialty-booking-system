@@ -586,3 +586,42 @@ includes `customers.facebook_id` and `conversations.channel='facebook'`).
     finalizes a delivery booking on a `facebook` conversation.
 * Tests (`tests/test_facebook_webhook.py`, updated fakes & `test_config.py`):
   * All unit, webhook, staff, and live integration tests verified passing.
+
+---
+
+## Phase 4E — Google Calendar Sync, Excel Export & Business Reporting
+
+**Date:** 2026-12-16
+
+### Objective
+
+Implement the remaining operational staff views derived from Supabase/PostgreSQL
+as the single source of truth: Google Calendar event sync on confirmed/cancelled
+events, downloadable `.xlsx` Excel workbooks (plus optional Microsoft Graph
+sync), and deterministic `Decimal`-safe business summary reporting.
+
+### What was implemented
+
+* `database/migrations/004_phase4e_calendar_sync.sql`:
+  * Adds `google_calendar_event_id`, `calendar_sync_status`
+    (`NOT_SYNCED`, `SYNCED`, `FAILED`, `CANCELLED`), and `calendar_synced_at`
+    to `bookings`.
+* `requirements.txt`, `app/core/config.py`, `.env.example`:
+  * Added `openpyxl>=3.1.0`, Google Calendar config (`GOOGLE_CALENDAR_ID`,
+    `GOOGLE_SERVICE_ACCOUNT_JSON`, `BUSINESS_TIMEZONE`,
+    `EVENT_DEFAULT_DURATION_HOURS`), and optional Microsoft Graph Excel config.
+* `app/integrations/google_calendar_client.py`:
+  * Service-account OAuth2 + Calendar v3 REST client (`create_or_update_event`,
+    `cancel_event`) wired best-effort into `/staff/bookings/{id}/approve`,
+    `/staff/bookings/{id}/cancel`, and manual `POST /staff/bookings/{id}/calendar-sync`.
+* `app/services/reporting_service.py`:
+  * Computes `total_bookings`, `counts_by_status`, `counts_by_type`,
+    `confirmed_revenue`, `pending_pipeline_value`, `bookings_per_day`,
+    `popular_packages`, and `active_handoff_conversations` using `Decimal`.
+* `app/services/excel_service.py` & `app/integrations/ms_excel_client.py`:
+  * Generates 3-sheet `.xlsx` workbooks (`Bookings`, `Booking Items`,
+    `Summary`) via `GET /staff/exports/bookings.xlsx`, plus optional Graph
+    `POST /staff/exports/excel-sync`.
+* Tests (`tests/test_calendar_excel_reporting.py`, updated `tests/fakes.py` &
+  `tests/test_config.py`):
+  * All unit, API, and live integration tests verified passing.

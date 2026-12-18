@@ -281,3 +281,32 @@ class SupabaseBookingRepository:
         if not rows:
             raise RepositoryError("Booking update failed")
         return rows[0]
+
+    def list_all_booking_items(self) -> list[dict]:
+        """Return all booking_items ordered by created_at (for export/reporting)."""
+        try:
+            response = (
+                self.client.table("booking_items")
+                .select("*")
+                .order("created_at", desc=False)
+                .execute()
+            )
+        except Exception as exc:
+            raise RepositoryError("Booking items list failed") from exc
+        return response.data or []
+
+    def list_all_customers(self) -> list[dict]:
+        """Return all customers (for export/reporting)."""
+        try:
+            response = self.client.table("customers").select("*").execute()
+        except Exception as exc:
+            raise RepositoryError("Customer list failed") from exc
+        return response.data or []
+
+    def list_all_packages(self) -> list[dict]:
+        """Return all packages including inactive ones (for historical reporting)."""
+        try:
+            response = self.client.table("packages").select("*").execute()
+        except Exception as exc:
+            raise RepositoryError("Package list failed") from exc
+        return response.data or []

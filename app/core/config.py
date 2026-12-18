@@ -31,6 +31,18 @@ def _get_bool(name: str, default: bool) -> bool:
     return value.strip().lower() in ("true", "1", "yes")
 
 
+def _get_int(name: str, default: int) -> int:
+    """Read a positive integer environment variable with fallback."""
+    value = os.getenv(name)
+    if value is None or not value.strip():
+        return default
+    try:
+        parsed = int(value.strip())
+        return parsed if parsed > 0 else default
+    except ValueError:
+        return default
+
+
 class Settings:
     """Simple container for application settings."""
 
@@ -62,6 +74,22 @@ class Settings:
         self.FACEBOOK_GRAPH_API_VERSION: str = os.getenv(
             "FACEBOOK_GRAPH_API_VERSION", "v22.0"
         )
+        # Google Calendar (Phase 4E). Server-side only — never log credentials.
+        self.GOOGLE_CALENDAR_ID: str = os.getenv("GOOGLE_CALENDAR_ID", "")
+        self.GOOGLE_SERVICE_ACCOUNT_JSON: str = os.getenv(
+            "GOOGLE_SERVICE_ACCOUNT_JSON", ""
+        )
+        self.BUSINESS_TIMEZONE: str = os.getenv("BUSINESS_TIMEZONE", "Asia/Manila")
+        self.EVENT_DEFAULT_DURATION_HOURS: int = _get_int(
+            "EVENT_DEFAULT_DURATION_HOURS", 4
+        )
+        # Optional Microsoft Graph Excel Online (Phase 4E).
+        self.MS_GRAPH_ACCESS_TOKEN: str = os.getenv("MS_GRAPH_ACCESS_TOKEN", "")
+        self.MS_EXCEL_DRIVE_ID: str = os.getenv("MS_EXCEL_DRIVE_ID", "")
+        self.MS_EXCEL_ITEM_ID: str = os.getenv("MS_EXCEL_ITEM_ID", "")
+        self.MS_EXCEL_TABLE_NAME: str = os.getenv(
+            "MS_EXCEL_TABLE_NAME", "BookingsTable"
+        )
 
     def is_supabase_configured(self) -> bool:
         """Return True only when both Supabase variables are set."""
@@ -82,6 +110,18 @@ class Settings:
     def is_facebook_send_configured(self) -> bool:
         """Return True when Page access token is set."""
         return bool(self.FACEBOOK_PAGE_ACCESS_TOKEN)
+
+    def is_google_calendar_configured(self) -> bool:
+        """Return True when Calendar ID and service-account JSON/path are set."""
+        return bool(self.GOOGLE_CALENDAR_ID and self.GOOGLE_SERVICE_ACCOUNT_JSON)
+
+    def is_ms_excel_configured(self) -> bool:
+        """Return True when Microsoft Graph Excel Online variables are set."""
+        return bool(
+            self.MS_GRAPH_ACCESS_TOKEN
+            and self.MS_EXCEL_DRIVE_ID
+            and self.MS_EXCEL_ITEM_ID
+        )
 
 
 settings = Settings()

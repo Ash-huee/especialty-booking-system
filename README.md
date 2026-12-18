@@ -17,19 +17,21 @@ The long-term goal is to support:
 * Human escalation when AI is uncertain
 * Automated reporting
 
-> **Incremental project:** Phases 0–4D (FastAPI foundation, database schema,
+> **Incremental project:** Phases 0–4E (FastAPI foundation, database schema,
 > deterministic booking engine, conversation layer, Gemini NLU endpoint
 > `POST /conversations/ai-messages`, Phase 4C `/staff/*` approval & handoff
-> workflow, and **Phase 4D Facebook Messenger webhook integration**) are
-> implemented in code.
-> Excel, Google Calendar, SMS, and payment processing remain **planned for future
+> workflow, Phase 4D Facebook Messenger webhook `/webhooks/facebook`, and
+> **Phase 4E Google Calendar sync, Excel `.xlsx` export & business reporting**)
+> are implemented in code.
+> SMS, payment processing, and a frontend web UI remain **planned for future
 > phases**.
 >
-> **Manual env setup for live optional features:**
+> **Manual env/SQL setup for live optional features:**
 > * Phase 4C `/staff/*`: apply `003_phase4c_staff_workflow.sql` and set `STAFF_API_KEY` in `.env`.
-> * Phase 4D `/webhooks/facebook`: set `FACEBOOK_VERIFY_TOKEN`, `FACEBOOK_APP_SECRET`, and `FACEBOOK_PAGE_ACCESS_TOKEN` in `.env` (no new migration needed).
+> * Phase 4D `/webhooks/facebook`: set `FACEBOOK_VERIFY_TOKEN`, `FACEBOOK_APP_SECRET`, and `FACEBOOK_PAGE_ACCESS_TOKEN` in `.env`.
+> * Phase 4E Calendar/Excel: apply `004_phase4e_calendar_sync.sql` (`GET /staff/exports/bookings.xlsx` and `GET /staff/reports/summary` work with no extra credentials; Google Calendar sync requires `GOOGLE_CALENDAR_ID` + `GOOGLE_SERVICE_ACCOUNT_JSON`).
 
-## Current status (Phases 0–4D implemented)
+## Current status (Phases 0–4E implemented)
 
 CURRENTLY IMPLEMENTED:
 
@@ -58,9 +60,15 @@ CURRENTLY IMPLEMENTED:
   * Webhook routes (`GET /webhooks/facebook`, `POST /webhooks/facebook` in `app/api/routes/webhooks.py`)
   * PSID customer resolution (`find_or_create_facebook_customer`) + outbound Messenger delivery for AI replies and `/staff/conversations/{id}/*` replies
 
+* Phase 4E Google Calendar, Excel Export & Reporting (implemented, protected by `X-Staff-Key`):
+  * Google Calendar service-account REST v3 client (`app/integrations/google_calendar_client.py`) — auto-syncs on staff approval/cancel + manual `POST /staff/bookings/{id}/calendar-sync`
+  * Multi-sheet Excel `.xlsx` workbook export (`app/services/excel_service.py`, `GET /staff/exports/bookings.xlsx`) + optional Microsoft Graph sync (`app/integrations/ms_excel_client.py`, `POST /staff/exports/excel-sync`)
+  * Decimal-safe business summary reporting (`app/services/reporting_service.py`, `GET /staff/reports/summary`)
+  * Migration `database/migrations/004_phase4e_calendar_sync.sql` (`google_calendar_event_id`, `calendar_sync_status`, `calendar_synced_at`)
+
 PLANNED FOR FUTURE PHASES (intentionally deferred):
 
-* Excel, Google Calendar, SMS/website channels, reporting, payments, multi-user RBAC.
+* SMS/website chat channels, frontend staff/chat UI, payments, multi-user RBAC.
 
 ## Technology stack
 
@@ -181,6 +189,11 @@ Supported variables (see `app/core/config.py`):
 | `FACEBOOK_APP_SECRET`     | _(empty)_     | Meta app secret for `X-Hub-Signature-256` verification (Phase 4D) |
 | `FACEBOOK_PAGE_ACCESS_TOKEN` | _(empty)_  | Meta Page access token for outbound Messenger replies (Phase 4D) |
 | `FACEBOOK_GRAPH_API_VERSION` | `v22.0`    | Meta Graph API version (Phase 4D) |
+| `GOOGLE_CALENDAR_ID`      | _(empty)_     | Target Google Calendar ID (Phase 4E) |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | _(empty)_ | Service account JSON path or inline JSON (Phase 4E — **never commit**) |
+| `BUSINESS_TIMEZONE`       | `Asia/Manila` | Timezone for Google Calendar events (Phase 4E) |
+| `EVENT_DEFAULT_DURATION_HOURS` | `4`      | Default event block length in hours (Phase 4E) |
+| `MS_GRAPH_ACCESS_TOKEN`   | _(empty)_     | Optional Microsoft Graph token for Excel Online sync (Phase 4E) |
 
 Empty Supabase values mean “not configured”: unit tests pass and
 `GET /health/db` returns 503 `not_configured`.
@@ -222,6 +235,10 @@ pytest tests/test_db_integration.py tests/test_booking_integration.py -v
 | GET    | `/staff/conversations` | 200 conversations queue (`X-Staff-Key`) | 401 auth, 503 unavailable |
 | POST   | `/staff/conversations/{id}/reply` | 200 staff reply stored + optional status change | 401 auth, 404/422, 503 unavailable |
 | POST   | `/staff/conversations/{id}/delivery-booking` | 201 `PENDING` delivery booking from draft | 401 auth, 404/422, 503 unavailable |
+| POST   | `/staff/bookings/{id}/calendar-sync` | 200 manual Google Calendar sync (`X-Staff-Key`) | 401 auth, 404/422, 503 unconfigured/failed |
+| GET    | `/staff/reports/summary` | 200 Decimal revenue/counts/popular packages (`X-Staff-Key`) | 401 auth, 422 bad dates, 503 unavailable |
+| GET    | `/staff/exports/bookings.xlsx` | 200 multi-sheet `.xlsx` download (`X-Staff-Key`) | 401 auth, 422 bad dates, 503 unavailable |
+| POST   | `/staff/exports/excel-sync` | 200 Microsoft Graph table row sync (`X-Staff-Key`) | 401 auth, 503 unconfigured/failed |
 | GET    | `/webhooks/facebook` | 200 plain-text `hub.challenge` | 403 invalid verify token, 503 unconfigured |
 | POST   | `/webhooks/facebook` | 200 `{"status":"ok","processed":...}` + Messenger reply | 400 invalid JSON, 403 invalid signature, 503 unconfigured |
 

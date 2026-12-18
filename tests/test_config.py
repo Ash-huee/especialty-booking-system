@@ -20,6 +20,13 @@ def test_defaults_without_env(monkeypatch) -> None:
     monkeypatch.delenv("FACEBOOK_APP_SECRET", raising=False)
     monkeypatch.delenv("FACEBOOK_PAGE_ACCESS_TOKEN", raising=False)
     monkeypatch.delenv("FACEBOOK_GRAPH_API_VERSION", raising=False)
+    monkeypatch.delenv("GOOGLE_CALENDAR_ID", raising=False)
+    monkeypatch.delenv("GOOGLE_SERVICE_ACCOUNT_JSON", raising=False)
+    monkeypatch.delenv("BUSINESS_TIMEZONE", raising=False)
+    monkeypatch.delenv("EVENT_DEFAULT_DURATION_HOURS", raising=False)
+    monkeypatch.delenv("MS_GRAPH_ACCESS_TOKEN", raising=False)
+    monkeypatch.delenv("MS_EXCEL_DRIVE_ID", raising=False)
+    monkeypatch.delenv("MS_EXCEL_ITEM_ID", raising=False)
 
     settings = Settings()
 
@@ -37,6 +44,10 @@ def test_defaults_without_env(monkeypatch) -> None:
     assert settings.is_facebook_webhook_configured() is False
     assert settings.is_facebook_send_configured() is False
     assert settings.FACEBOOK_GRAPH_API_VERSION == "v22.0"
+    assert settings.is_google_calendar_configured() is False
+    assert settings.is_ms_excel_configured() is False
+    assert settings.BUSINESS_TIMEZONE == "Asia/Manila"
+    assert settings.EVENT_DEFAULT_DURATION_HOURS == 4
 
 
 def test_loads_values_from_env(monkeypatch) -> None:
@@ -52,6 +63,11 @@ def test_loads_values_from_env(monkeypatch) -> None:
     monkeypatch.setenv("FACEBOOK_VERIFY_TOKEN", "fb-verify")
     monkeypatch.setenv("FACEBOOK_APP_SECRET", "fb-secret")
     monkeypatch.setenv("FACEBOOK_PAGE_ACCESS_TOKEN", "fb-page-token")
+    monkeypatch.setenv("GOOGLE_CALENDAR_ID", "primary")
+    monkeypatch.setenv("GOOGLE_SERVICE_ACCOUNT_JSON", '{"type":"service_account"}')
+    monkeypatch.setenv("MS_GRAPH_ACCESS_TOKEN", "ms-token")
+    monkeypatch.setenv("MS_EXCEL_DRIVE_ID", "drive-1")
+    monkeypatch.setenv("MS_EXCEL_ITEM_ID", "item-1")
 
     settings = Settings()
 
@@ -68,6 +84,8 @@ def test_loads_values_from_env(monkeypatch) -> None:
     assert settings.is_staff_configured() is True
     assert settings.is_facebook_webhook_configured() is True
     assert settings.is_facebook_send_configured() is True
+    assert settings.is_google_calendar_configured() is True
+    assert settings.is_ms_excel_configured() is True
 
 
 def test_supabase_needs_both_values(monkeypatch) -> None:

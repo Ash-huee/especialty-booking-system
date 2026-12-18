@@ -1,5 +1,6 @@
-# Phase 1-4B dependencies.
-# No Microsoft Graph, Google Calendar, or Facebook libraries are installed yet.
+# Phase 1-4E dependencies.
+# All core integrations (Supabase, Gemini, Messenger, Google Calendar,
+# Excel export & reporting) use these libraries.
 fastapi
 uvicorn
 pytest
@@ -7,3 +8,4 @@ httpx
 python-dotenv
 supabase
 google-genai>=3.8.0
+openpyxl>=3.1.0

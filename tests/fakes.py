@@ -198,6 +198,18 @@ class FakeBookingRepository:
                 return booking
         raise RepositoryError("Booking update failed")
 
+    def list_all_booking_items(self) -> list[dict]:
+        self._maybe_fail("list_all_booking_items")
+        return list(self.created_items)
+
+    def list_all_customers(self) -> list[dict]:
+        self._maybe_fail("list_all_customers")
+        return list(self.customers + self.created_customers)
+
+    def list_all_packages(self) -> list[dict]:
+        self._maybe_fail("list_all_packages")
+        return list(self.packages.values())
+
 
 def active_package(price: str = "25.50") -> dict:
     """One active package row for tests."""
