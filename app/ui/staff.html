@@ -98,9 +98,10 @@
       font-weight: 600;
       background: #e8eef5;
     }
-    .badge.CONFIRMED, .badge.SYNCED, .badge.COMPLETED { background: #e1f5e8; color: var(--ok); }
-    .badge.PENDING, .badge.HUMAN_HANDOFF, .badge.human_handoff { background: #fff3d6; color: var(--warn); }
-    .badge.CANCELLED, .badge.FAILED { background: #fde8e8; color: var(--danger); }
+    .badge.CONFIRMED, .badge.SYNCED, .badge.COMPLETED, .badge.PAID { background: #e1f5e8; color: var(--ok); }
+    .badge.PENDING, .badge.HUMAN_HANDOFF, .badge.human_handoff, .badge.PARTIAL { background: #fff3d6; color: var(--warn); }
+    .badge.CANCELLED, .badge.FAILED, .badge.UNPAID { background: #fde8e8; color: var(--danger); }
+    .badge.REFUNDED { background: #e8eef5; color: var(--muted); }
     .actions { display: flex; flex-wrap: wrap; gap: 5px; }
     .actions button { font-size: 0.76rem; padding: 5px 8px; }
     #notice { margin-top: 8px; font-size: 0.88rem; font-weight: 500; }
@@ -130,6 +131,7 @@
     <div class="kpis">
       <div class="kpi"><div class="label">Total Bookings</div><div class="val" id="kpiTotal">—</div></div>
       <div class="kpi"><div class="label">Confirmed Revenue</div><div class="val" id="kpiRev">—</div></div>
+      <div class="kpi"><div class="label">Paid Revenue</div><div class="val" id="kpiPaid">—</div></div>
       <div class="kpi"><div class="label">Pending Pipeline</div><div class="val" id="kpiPipe">—</div></div>
       <div class="kpi"><div class="label">Active Handoffs</div><div class="val" id="kpiHandoff">—</div></div>
     </div>
@@ -151,6 +153,14 @@
             <option value="EVENT">EVENT</option>
             <option value="FOOD_ORDER">FOOD_ORDER</option>
           </select>
+          <select id="filterPayment" onchange="loadBookings()">
+            <option value="">All Payments</option>
+            <option value="UNPAID">UNPAID</option>
+            <option value="PARTIAL">PARTIAL</option>
+            <option value="PAID">PAID</option>
+            <option value="PENDING">PENDING</option>
+            <option value="REFUNDED">REFUNDED</option>
+          </select>
         </div>
       </div>
       <div style="overflow-x:auto;">
@@ -162,6 +172,7 @@
               <th>Schedule / Fulfillment</th>
               <th>Total / Fee</th>
               <th>Status</th>
+              <th>Payment</th>
               <th>Calendar</th>
               <th>Actions</th>
             </tr>
@@ -242,6 +253,7 @@
       const r = data.report;
       document.getElementById("kpiTotal").textContent = r.total_bookings;
       document.getElementById("kpiRev").textContent = r.confirmed_revenue;
+      document.getElementById("kpiPaid").textContent = r.paid_revenue ?? "0.00";
       document.getElementById("kpiPipe").textContent = r.pending_pipeline_value;
       document.getElementById("kpiHandoff").textContent = r.active_handoff_conversations;
       setNotice("Connected to live staff operations API.");
@@ -251,8 +263,10 @@
       const params = new URLSearchParams();
       const s = document.getElementById("filterStatus").value;
       const t = document.getElementById("filterType").value;
+      const p = document.getElementById("filterPayment").value;
       if (s) params.set("status", s);
       if (t) params.set("booking_type", t);
+      if (p) params.set("payment_status", p);
       const resp = await fetch(`/staff/bookings?${params}`, { headers: headers() });
       const data = await resp.json();
       if (!resp.ok) return;
@@ -273,6 +287,7 @@
           <td>${sched}</td>
           <td><strong>${esc(b.estimated_price ?? "—")}</strong>${feeNote}</td>
           <td><span class="badge ${esc(b.status)}">${esc(b.status)}</span></td>
+          <td><span class="badge ${esc(b.payment_status || "UNPAID")}">${esc(b.payment_status || "UNPAID")}</span></td>
           <td><span class="badge ${esc(b.calendar_sync_status || "NOT_SYNCED")}">${esc(b.calendar_sync_status || "NOT_SYNCED")}</span></td>
           <td class="actions"></td>
         `;
@@ -283,6 +298,23 @@
           btnOk.textContent = "Approve";
           btnOk.onclick = () => bookingAction(b.id, "approve");
           act.appendChild(btnOk);
+        }
+        if (b.status !== "CANCELLED") {
+          const curPay = (b.payment_status || "UNPAID").toUpperCase();
+          if (curPay !== "PAID") {
+            const btnPaid = document.createElement("button");
+            btnPaid.className = "ok";
+            btnPaid.textContent = "Mark Paid";
+            btnPaid.onclick = () => setPaymentStatus(b.id, "PAID");
+            act.appendChild(btnPaid);
+          }
+          if (curPay !== "UNPAID") {
+            const btnUnpaid = document.createElement("button");
+            btnUnpaid.className = "sec";
+            btnUnpaid.textContent = "Mark Unpaid";
+            btnUnpaid.onclick = () => setPaymentStatus(b.id, "UNPAID");
+            act.appendChild(btnUnpaid);
+          }
         }
         if (b.booking_type === "FOOD_ORDER" && b.fulfillment_method === "DELIVERY" && !["CANCELLED", "COMPLETED"].includes(b.status)) {
           const btnFee = document.createElement("button");
@@ -347,6 +379,22 @@
         return;
       }
       setNotice(`Delivery fee confirmed; new total ${data.booking.estimated_price}.`);
+      await loadAll();
+    }
+
+    async function setPaymentStatus(id, paymentStatus) {
+      const resp = await fetch(`/staff/bookings/${id}/payment-status`, {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ payment_status: paymentStatus, reviewed_by: reviewer() }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        const msg = data.errors ? data.errors.map((e) => e.message).join("; ") : data.detail;
+        setNotice(`Payment update failed: ${msg}`, true);
+        return;
+      }
+      setNotice(`Booking ${id.slice(0, 8)}… payment status updated to ${data.booking.payment_status}.`);
       await loadAll();
     }
 
@@ -439,7 +487,15 @@
     }
 
     async function downloadExcel() {
-      const resp = await fetch("/staff/exports/bookings.xlsx", { headers: headers() });
+      const params = new URLSearchParams();
+      const s = document.getElementById("filterStatus").value;
+      const t = document.getElementById("filterType").value;
+      const p = document.getElementById("filterPayment").value;
+      if (s) params.set("status", s);
+      if (t) params.set("booking_type", t);
+      if (p) params.set("payment_status", p);
+      const qs = params.toString();
+      const resp = await fetch(`/staff/exports/bookings.xlsx${qs ? "?" + qs : ""}`, { headers: headers() });
       if (!resp.ok) {
         const data = await resp.json().catch(() => ({}));
         setNotice(`Excel export failed: ${data.detail || resp.status}`, true);

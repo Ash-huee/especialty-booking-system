@@ -673,3 +673,14 @@ export, and live reporting without manually crafting JSON requests.
   * Registered UI routes (`GET /`, `GET /chat`, `GET /staff-ui`).
 * `tests/test_ui_routes.py`:
   * Verified redirect, HTML responses, and zero secret leakage in UI HTML.
+
+### Payment status sync (`PAID` / `UNPAID` across UI, Supabase, Calendar, Excel & Reporting)
+
+* **Goal:** Expose staff `Mark Paid` / `Mark Unpaid` controls in `/staff-ui` that persist `bookings.payment_status` in Supabase and propagate across reporting, Excel exports/sync, and synced Google Calendar events.
+* **Backend & Integrations:**
+  * `app/models/staff.py`: Added `SUPPORTED_PAYMENT_STATUSES` (`UNPAID`, `PENDING`, `PARTIAL`, `PAID`, `REFUNDED`) and `StaffPaymentStatusRequest`.
+  * `app/services/staff_service.py` & `app/integrations/booking_repository.py`: Added `update_payment_status` (validates reviewer and allowed statuses, blocks marking `CANCELLED` bookings as `PAID`) and `payment_status` filter support on `list_bookings`.
+  * `app/api/routes/staff.py`: Added `POST /staff/bookings/{booking_id}/payment-status` (automatically re-syncing `google_calendar_event_id` if already linked in Google Calendar) and `payment_status` query filtering on `/staff/bookings`, `/staff/exports/bookings.xlsx`, and `/staff/exports/excel-sync`.
+  * `app/integrations/google_calendar_client.py`: Included `Payment Status` in Calendar event descriptions.
+  * `app/services/reporting_service.py`, `app/services/excel_service.py`, & `app/integrations/ms_excel_client.py`: Added `paid_revenue` and `counts_by_payment_status` to `GET /staff/reports/summary` and the Excel `Summary` sheet, plus `payment_status` column values in Graph Excel sync.
+* **Dashboard UI (`app/ui/staff.html`):** Added `Paid Revenue` KPI card, `Payment` filter dropdown, `Payment` status badge column (`PAID` / `UNPAID` / `PARTIAL` / `REFUNDED`), and one-click `Mark Paid` / `Mark Unpaid` action buttons.

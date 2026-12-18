@@ -92,3 +92,50 @@ def test_staff_conversations_list_and_reply_endpoints(monkeypatch) -> None:
     assert reply.status_code == 200
     assert reply.json()["conversation"]["status"] == "active"
     assert reply.json()["message"]["sender"] == "staff"
+
+
+def test_staff_payment_status_endpoint_and_filter(monkeypatch) -> None:
+    """POST /staff/bookings/{id}/payment-status updates DB & filters GET /staff/bookings."""
+    book_repo = FakeBookingRepository(
+        packages={ACTIVE_PACKAGE_ID: active_package("500.00")}
+    )
+    created = booking_service.create_booking(
+        make_request(
+            customer_email="ana@example.com",
+            event_type="wedding",
+            package_id=ACTIVE_PACKAGE_ID,
+            guest_count=10,
+        ),
+        book_repo,
+        strict_contract=True,
+    )
+    bid = created.booking_id
+
+    monkeypatch.setattr(staff_routes.settings, "STAFF_API_KEY", "secret-staff-key")
+    monkeypatch.setattr(staff_routes, "get_booking_repository", lambda: book_repo)
+    monkeypatch.setattr(staff_routes, "get_calendar_client", lambda: None)
+    headers = {"X-Staff-Key": "secret-staff-key"}
+
+    paid = client.post(
+        f"/staff/bookings/{bid}/payment-status",
+        headers=headers,
+        json={"payment_status": "PAID", "reviewed_by": "Cashier Joy"},
+    )
+    assert paid.status_code == 200
+    assert paid.json()["booking"]["payment_status"] == "PAID"
+
+    only_paid = client.get("/staff/bookings?payment_status=PAID", headers=headers)
+    assert only_paid.status_code == 200
+    assert len(only_paid.json()["bookings"]) == 1
+
+    only_unpaid = client.get("/staff/bookings?payment_status=UNPAID", headers=headers)
+    assert only_unpaid.status_code == 200
+    assert len(only_unpaid.json()["bookings"]) == 0
+
+    unpaid = client.post(
+        f"/staff/bookings/{bid}/payment-status",
+        headers=headers,
+        json={"payment_status": "UNPAID", "reviewed_by": "Cashier Joy"},
+    )
+    assert unpaid.status_code == 200
+    assert unpaid.json()["booking"]["payment_status"] == "UNPAID"

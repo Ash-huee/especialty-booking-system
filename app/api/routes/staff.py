@@ -37,6 +37,7 @@ from app.models.staff import (
     StaffDeliveryBookingResult,
     StaffDeliveryFeeRequest,
     StaffNotFound,
+    StaffPaymentStatusRequest,
     StaffValidationFailure,
 )
 from app.services import excel_service, reporting_service, staff_service
@@ -219,8 +220,9 @@ def list_staff_bookings(
     status: str | None = None,
     booking_type: str | None = None,
     event_date: str | None = None,
+    payment_status: str | None = None,
 ) -> JSONResponse:
-    """List bookings for staff review (filterable by status, type, date)."""
+    """List bookings for staff review (filterable by status, type, date, payment)."""
     repo = get_booking_repository()
     if repo is None:
         return JSONResponse(
@@ -229,7 +231,11 @@ def list_staff_bookings(
         )
     try:
         rows = staff_service.list_bookings(
-            repo, status=status, booking_type=booking_type, event_date=event_date
+            repo,
+            status=status,
+            booking_type=booking_type,
+            event_date=event_date,
+            payment_status=payment_status,
         )
         return JSONResponse(status_code=200, content={"status": "success", "bookings": rows})
     except RepositoryError:
@@ -366,6 +372,41 @@ def confirm_staff_delivery_fee(
         return _map_result(result)
     except RepositoryError:
         logger.exception("Staff delivery fee update failed")
+        return JSONResponse(
+            status_code=503,
+            content={"status": "error", "detail": "The staff service is unavailable."},
+        )
+
+
+@router.post(
+    "/bookings/{booking_id}/payment-status",
+    dependencies=[Depends(require_staff_key)],
+)
+def update_staff_payment_status(
+    booking_id: str, request: StaffPaymentStatusRequest
+) -> JSONResponse:
+    """Update booking payment status (UNPAID / PARTIAL / PAID / PENDING / REFUNDED)."""
+    repo = get_booking_repository()
+    if repo is None:
+        return JSONResponse(
+            status_code=503,
+            content={"status": "error", "detail": "Staff service is not configured"},
+        )
+    try:
+        result = staff_service.update_payment_status(
+            booking_id,
+            request.payment_status,
+            request.reviewed_by,
+            request.staff_notes,
+            repo,
+        )
+        if isinstance(result, StaffBookingActionResult) and (
+            result.booking.get("google_calendar_event_id") or ""
+        ).strip():
+            result.booking = _sync_calendar_on_approve(result.booking, repo)
+        return _map_result(result)
+    except RepositoryError:
+        logger.exception("Staff payment status update failed")
         return JSONResponse(
             status_code=503,
             content={"status": "error", "detail": "The staff service is unavailable."},
@@ -575,6 +616,7 @@ def get_staff_summary_report(
 def export_bookings_excel(
     status: str | None = None,
     booking_type: str | None = None,
+    payment_status: str | None = None,
     date_from: str | None = None,
     date_to: str | None = None,
 ):
@@ -592,6 +634,7 @@ def export_bookings_excel(
             conv_repo,
             status=status,
             booking_type=booking_type,
+            payment_status=payment_status,
             date_from=date_from,
             date_to=date_to,
         )
@@ -625,7 +668,10 @@ def export_bookings_excel(
 
 
 @router.post("/exports/excel-sync", dependencies=[Depends(require_staff_key)])
-def sync_bookings_to_excel_online(status: str | None = None) -> JSONResponse:
+def sync_bookings_to_excel_online(
+    status: str | None = None,
+    payment_status: str | None = None,
+) -> JSONResponse:
     """Push booking rows to an optional Microsoft Graph Excel Online table."""
     book_repo = get_booking_repository()
     if book_repo is None:
@@ -644,7 +690,8 @@ def sync_bookings_to_excel_online(status: str | None = None) -> JSONResponse:
         )
     try:
         bookings = book_repo.list_bookings(
-            status=(status or "").strip().upper() or None
+            status=(status or "").strip().upper() or None,
+            payment_status=(payment_status or "").strip().upper() or None,
         )
         customers = {
             c["id"]: c for c in book_repo.list_all_customers() if c.get("id")

@@ -72,6 +72,7 @@ def build_calendar_event_payload(
     desc_lines = [
         f"Booking ID: {booking.get('id')}",
         f"Status: {booking.get('status')}",
+        f"Payment Status: {booking.get('payment_status') or 'UNPAID'}",
         f"Service Type: {booking.get('service_type')}",
         f"Guest Count: {booking.get('guest_count')}",
         f"Estimated Price: {booking.get('estimated_price')}",

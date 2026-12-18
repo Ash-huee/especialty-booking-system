@@ -169,3 +169,44 @@ def test_staff_reply_to_conversation_and_not_found() -> None:
         staff_service.approve_booking("missing", "Staff C", None, FakeBookingRepository()),
         StaffNotFound,
     )
+
+
+def test_update_payment_status_transitions_and_validation() -> None:
+    """Staff can mark bookings PAID/UNPAID; invalid statuses and cancelled->PAID fail."""
+    repo = FakeBookingRepository(
+        packages={ACTIVE_PACKAGE_ID: active_package("500.00")}
+    )
+    created = booking_service.create_booking(
+        make_request(
+            customer_email="ana@example.com",
+            event_type="wedding",
+            package_id=ACTIVE_PACKAGE_ID,
+            guest_count=10,
+        ),
+        repo,
+        strict_contract=True,
+    )
+    bid = created.booking_id
+
+    paid = staff_service.update_payment_status(
+        bid, "paid", "Cashier Joy", "GCash ref 123", repo
+    )
+    assert isinstance(paid, StaffBookingActionResult)
+    assert paid.booking["payment_status"] == "PAID"
+    assert paid.booking["reviewed_by"] == "Cashier Joy"
+    assert paid.booking["staff_notes"] == "GCash ref 123"
+
+    unpaid = staff_service.update_payment_status(bid, "UNPAID", "Cashier Joy", None, repo)
+    assert isinstance(unpaid, StaffBookingActionResult)
+    assert unpaid.booking["payment_status"] == "UNPAID"
+
+    invalid = staff_service.update_payment_status(bid, "FREE", "Cashier Joy", None, repo)
+    assert isinstance(invalid, StaffValidationFailure)
+    assert invalid.errors[0].code == "INVALID_PAYMENT_STATUS"
+
+    staff_service.cancel_booking(bid, "Manager", None, repo)
+    cancelled_paid = staff_service.update_payment_status(
+        bid, "PAID", "Cashier Joy", None, repo
+    )
+    assert isinstance(cancelled_paid, StaffValidationFailure)
+    assert cancelled_paid.errors[0].code == "INVALID_PAYMENT_TRANSITION"

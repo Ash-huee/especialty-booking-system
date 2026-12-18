@@ -171,6 +171,7 @@ class FakeBookingRepository:
         status: str | None = None,
         booking_type: str | None = None,
         event_date: str | None = None,
+        payment_status: str | None = None,
     ) -> list[dict]:
         self._maybe_fail("list_bookings")
         rows = list(self.created_bookings)
@@ -180,6 +181,8 @@ class FakeBookingRepository:
             rows = [r for r in rows if r.get("booking_type") == booking_type]
         if event_date:
             rows = [r for r in rows if r.get("event_date") == event_date]
+        if payment_status:
+            rows = [r for r in rows if r.get("payment_status") == payment_status]
         return list(reversed(rows))
 
     def list_booking_items(self, booking_id: str) -> list[dict]:

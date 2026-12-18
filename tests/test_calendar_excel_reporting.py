@@ -217,6 +217,24 @@ def test_reporting_summary_and_excel_workbook_export(monkeypatch) -> None:
     assert wb["Booking Items"].max_row == 2  # 1 header + 1 food item
     summary_rows = {row[0]: row[1] for row in wb["Summary"].iter_rows(values_only=True)}
     assert summary_rows["Confirmed Revenue"] == "5000.00"
+    assert summary_rows["Paid Revenue"] == "0.00"
+    assert data["paid_revenue"] == "0.00"
+    assert data["counts_by_payment_status"]["UNPAID"] == 2
+
+    # Marking the confirmed event PAID syncs reporting summary and Excel Summary sheet
+    staff_service.update_payment_status(ev.booking_id, "PAID", "Manager", None, book_repo)
+    rep_paid = client.get("/staff/reports/summary", headers=headers)
+    assert rep_paid.status_code == 200
+    paid_data = rep_paid.json()["report"]
+    assert paid_data["paid_revenue"] == "5000.00"
+    assert paid_data["counts_by_payment_status"]["PAID"] == 1
+
+    xlsx_paid = client.get("/staff/exports/bookings.xlsx?payment_status=PAID", headers=headers)
+    assert xlsx_paid.status_code == 200
+    wb_paid = load_workbook(io.BytesIO(xlsx_paid.content))
+    assert wb_paid["Bookings"].max_row == 2  # 1 header + 1 PAID booking
+    paid_summary = {row[0]: row[1] for row in wb_paid["Summary"].iter_rows(values_only=True)}
+    assert paid_summary["Paid Revenue"] == "5000.00"
 
 
 def test_ms_excel_graph_client_and_endpoint(monkeypatch) -> None:
@@ -242,3 +260,46 @@ def test_ms_excel_graph_client_and_endpoint(monkeypatch) -> None:
     with pytest.raises(MsExcelGraphError) as exc_info:
         ms.append_booking_rows([{"id": "b1", "customer_id": "c1"}], {})
     assert "secret-ms-token" not in str(exc_info.value)
+
+
+def test_payment_status_update_resyncs_calendar_and_payload(monkeypatch) -> None:
+    """Marking a synced EVENT as PAID updates Calendar event description."""
+    book_repo = FakeBookingRepository(
+        packages={ACTIVE_PACKAGE_ID: active_package("500.00")}
+    )
+    ev = booking_service.create_booking(
+        make_request(
+            customer_email="ana@example.com",
+            event_type="wedding",
+            event_date="2030-06-15",
+            package_id=ACTIVE_PACKAGE_ID,
+            guest_count=10,
+        ),
+        book_repo,
+        strict_contract=True,
+    )
+    cal = FakeCalendar()
+    monkeypatch.setattr(staff_routes.settings, "STAFF_API_KEY", "staff-key")
+    monkeypatch.setattr(staff_routes, "get_booking_repository", lambda: book_repo)
+    monkeypatch.setattr(staff_routes, "get_calendar_client", lambda: cal)
+    headers = {"X-Staff-Key": "staff-key"}
+
+    app_resp = client.post(
+        f"/staff/bookings/{ev.booking_id}/approve",
+        headers=headers,
+        json={"reviewed_by": "Manager"},
+    )
+    assert app_resp.status_code == 200
+    assert len(cal.created) == 1
+
+    pay_resp = client.post(
+        f"/staff/bookings/{ev.booking_id}/payment-status",
+        headers=headers,
+        json={"payment_status": "PAID", "reviewed_by": "Cashier Joy"},
+    )
+    assert pay_resp.status_code == 200
+    assert pay_resp.json()["booking"]["payment_status"] == "PAID"
+    assert len(cal.created) == 2
+
+    payload = build_calendar_event_payload(pay_resp.json()["booking"], None)
+    assert "Payment Status: PAID" in payload["description"]

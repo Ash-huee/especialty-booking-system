@@ -12,6 +12,7 @@ from app.models.booking import BookingCreateRequest, BookingItemInput, Validatio
 from app.models.conversation import SENDER_STAFF
 from app.models.staff import (
     BOOKING_STATUS_TRANSITIONS,
+    SUPPORTED_PAYMENT_STATUSES,
     StaffBookingActionResult,
     StaffConversationReplyResult,
     StaffCreateDeliveryBookingRequest,
@@ -80,15 +81,18 @@ def list_bookings(
     status: str | None = None,
     booking_type: str | None = None,
     event_date: str | None = None,
+    payment_status: str | None = None,
 ) -> list[dict]:
     """List bookings with optional filters."""
     clean_status = (status or "").strip().upper() or None
     clean_type = (booking_type or "").strip().upper() or None
     clean_date = (event_date or "").strip() or None
+    clean_payment = (payment_status or "").strip().upper() or None
     return booking_repo.list_bookings(
         status=clean_status,
         booking_type=clean_type,
         event_date=clean_date,
+        payment_status=clean_payment,
     )
 
 
@@ -261,6 +265,57 @@ def confirm_delivery_fee(
         "delivery_fee": str(fee),
         "delivery_fee_status": "CONFIRMED",
         "estimated_price": str(new_total),
+        "reviewed_by": reviewed_by.strip(),
+        "reviewed_at": _now_iso(),
+    }
+    if staff_notes is not None:
+        fields["staff_notes"] = staff_notes.strip() or None
+    updated = booking_repo.update_booking(booking_id, fields)
+    return StaffBookingActionResult(booking=updated)
+
+
+def update_payment_status(
+    booking_id: str,
+    payment_status: str,
+    reviewed_by: str,
+    staff_notes: str | None,
+    booking_repo,
+) -> StaffBookingActionResult | StaffValidationFailure | StaffNotFound:
+    """Update a booking's payment_status (UNPAID, PENDING, PARTIAL, PAID, REFUNDED)."""
+    errors = _validate_reviewer(reviewed_by)
+    target = (payment_status or "").strip().upper()
+    if target not in SUPPORTED_PAYMENT_STATUSES:
+        errors.append(
+            ValidationError(
+                field="payment_status",
+                code="INVALID_PAYMENT_STATUS",
+                message=(
+                    "Payment status must be one of: "
+                    + ", ".join(sorted(SUPPORTED_PAYMENT_STATUSES))
+                    + "."
+                ),
+            )
+        )
+    if errors:
+        return StaffValidationFailure(errors=errors)
+
+    booking = booking_repo.get_booking(booking_id)
+    if booking is None:
+        return StaffNotFound(detail="Booking not found.")
+
+    if (booking.get("status") or "").upper() == "CANCELLED" and target == "PAID":
+        return StaffValidationFailure(
+            errors=[
+                ValidationError(
+                    field="payment_status",
+                    code="INVALID_PAYMENT_TRANSITION",
+                    message="Cannot mark a CANCELLED booking as PAID.",
+                )
+            ]
+        )
+
+    fields: dict = {
+        "payment_status": target,
         "reviewed_by": reviewed_by.strip(),
         "reviewed_at": _now_iso(),
     }

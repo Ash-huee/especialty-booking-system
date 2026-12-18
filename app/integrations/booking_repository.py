@@ -237,8 +237,9 @@ class SupabaseBookingRepository:
         status: str | None = None,
         booking_type: str | None = None,
         event_date: str | None = None,
+        payment_status: str | None = None,
     ) -> list[dict]:
-        """Return bookings filtered optionally by status, type, or event_date."""
+        """Return bookings filtered optionally by status, type, date, or payment."""
         try:
             query = self.client.table("bookings").select("*")
             if status:
@@ -247,6 +248,8 @@ class SupabaseBookingRepository:
                 query = query.eq("booking_type", booking_type)
             if event_date:
                 query = query.eq("event_date", event_date)
+            if payment_status:
+                query = query.eq("payment_status", payment_status)
             response = query.order("created_at", desc=True).execute()
         except Exception as exc:
             raise RepositoryError("Booking list failed") from exc

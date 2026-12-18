@@ -16,10 +16,26 @@ BOOKING_STATUS_TRANSITIONS: dict[str, set[str]] = {
     "COMPLETED": set(),
 }
 
+SUPPORTED_PAYMENT_STATUSES = {
+    "UNPAID",
+    "PENDING",
+    "PARTIAL",
+    "PAID",
+    "REFUNDED",
+}
+
 
 class StaffBookingDecisionRequest(BaseModel):
     """Input for staff booking approval, cancellation, or completion."""
 
+    reviewed_by: str = ""
+    staff_notes: str | None = None
+
+
+class StaffPaymentStatusRequest(BaseModel):
+    """Input for staff updating booking payment status (PAID/UNPAID/etc.)."""
+
+    payment_status: str
     reviewed_by: str = ""
     staff_notes: str | None = None
 

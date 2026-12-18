@@ -19,6 +19,14 @@ ALL_STATUSES = (
     "HUMAN_HANDOFF",
 )
 
+ALL_PAYMENT_STATUSES = (
+    "UNPAID",
+    "PENDING",
+    "PARTIAL",
+    "PAID",
+    "REFUNDED",
+)
+
 
 def _in_date_range(
     booking: dict, date_from: str | None, date_to: str | None
@@ -56,8 +64,10 @@ def build_summary_report(
     handoff_convs = conversation_repo.list_conversations(status="human_handoff")
 
     counts_by_status = {s: 0 for s in ALL_STATUSES}
+    counts_by_payment_status = {p: 0 for p in ALL_PAYMENT_STATUSES}
     counts_by_type = {"EVENT": 0, "FOOD_ORDER": 0}
     confirmed_revenue = Decimal("0.00")
+    paid_revenue = Decimal("0.00")
     pending_pipeline = Decimal("0.00")
     daily_buckets: dict[str, dict[str, int]] = defaultdict(
         lambda: {"event_count": 0, "food_order_count": 0, "total_count": 0}
@@ -67,6 +77,11 @@ def build_summary_report(
     for b in bookings:
         status = (b.get("status") or "PENDING").upper()
         counts_by_status[status] = counts_by_status.get(status, 0) + 1
+
+        pay_status = (b.get("payment_status") or "UNPAID").upper()
+        counts_by_payment_status[pay_status] = (
+            counts_by_payment_status.get(pay_status, 0) + 1
+        )
 
         btype = (b.get("booking_type") or "").upper()
         if btype in counts_by_type:
@@ -84,6 +99,8 @@ def build_summary_report(
             confirmed_revenue += price_dec
         elif status in {"PENDING", "AWAITING_CONFIRMATION", "HUMAN_HANDOFF"}:
             pending_pipeline += price_dec
+        if pay_status == "PAID" and status != "CANCELLED":
+            paid_revenue += price_dec
 
         day_key = str(b.get("event_date") or str(b.get("created_at") or "")[:10] or "unknown")
         bucket = daily_buckets[day_key]
@@ -133,8 +150,10 @@ def build_summary_report(
     return {
         "total_bookings": len(bookings),
         "counts_by_status": counts_by_status,
+        "counts_by_payment_status": counts_by_payment_status,
         "counts_by_type": counts_by_type,
         "confirmed_revenue": str(pricing_service.money(confirmed_revenue)),
+        "paid_revenue": str(pricing_service.money(paid_revenue)),
         "pending_pipeline_value": str(pricing_service.money(pending_pipeline)),
         "active_handoff_conversations": len(handoff_convs),
         "bookings_per_day": bookings_per_day,

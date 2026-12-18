@@ -37,6 +37,10 @@ def test_staff_ui_renders_and_leaks_no_secrets() -> None:
     assert "text/html" in resp.headers["content-type"]
     assert "/staff/reports/summary" in resp.text
     assert "/staff/exports/bookings.xlsx" in resp.text
+    assert "/payment-status" in resp.text
+    assert "Mark Paid" in resp.text
+    assert "Mark Unpaid" in resp.text
+    assert "Paid Revenue" in resp.text
     for secret in (
         settings.SUPABASE_SERVICE_ROLE_KEY,
         settings.GEMINI_API_KEY,

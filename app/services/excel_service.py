@@ -28,15 +28,19 @@ def build_bookings_workbook(
     *,
     status: str | None = None,
     booking_type: str | None = None,
+    payment_status: str | None = None,
     date_from: str | None = None,
     date_to: str | None = None,
 ) -> bytes:
     """Build a 3-sheet `.xlsx` workbook (`Bookings`, `Booking Items`, `Summary`)."""
     clean_status = (status or "").strip().upper() or None
     clean_type = (booking_type or "").strip().upper() or None
+    clean_payment = (payment_status or "").strip().upper() or None
 
     raw_bookings = booking_repo.list_bookings(
-        status=clean_status, booking_type=clean_type
+        status=clean_status,
+        booking_type=clean_type,
+        payment_status=clean_payment,
     )
     bookings = [
         b
@@ -152,12 +156,15 @@ def build_bookings_workbook(
     _style_header(ws_summary)
     ws_summary.append(["Total Bookings", summary["total_bookings"]])
     ws_summary.append(["Confirmed Revenue", summary["confirmed_revenue"]])
+    ws_summary.append(["Paid Revenue", summary["paid_revenue"]])
     ws_summary.append(["Pending Pipeline Value", summary["pending_pipeline_value"]])
     ws_summary.append(
         ["Active Handoff Conversations", summary["active_handoff_conversations"]]
     )
     for k, v in summary["counts_by_status"].items():
         ws_summary.append([f"Status: {k}", v])
+    for k, v in summary["counts_by_payment_status"].items():
+        ws_summary.append([f"Payment: {k}", v])
     for k, v in summary["counts_by_type"].items():
         ws_summary.append([f"Type: {k}", v])
 

@@ -63,6 +63,7 @@ class MsExcelGraphClient:
                     str(b.get("service_type") or ""),
                     str(b.get("event_date") or ""),
                     str(b.get("status") or ""),
+                    str(b.get("payment_status") or "UNPAID"),
                     str(b.get("estimated_price") or ""),
                     str(cust.get("name") or ""),
                     str(cust.get("phone") or ""),

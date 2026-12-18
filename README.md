@@ -68,7 +68,7 @@ CURRENTLY IMPLEMENTED:
 
 * Phase 5 Local Web Chat & Staff Dashboard UI (implemented, served by FastAPI):
   * Customer Chat testbed (`GET /chat`, `app/ui/chat.html`) — interactive `local_test` chat over `POST /conversations/ai-messages` + `GET /conversations/{id}` with live intent/confirmation/missing-field telemetry
-  * Staff Approval & Operations Dashboard (`GET /staff-ui`, `app/ui/staff.html`) — `X-Staff-Key` login, KPI summary cards, booking approve/cancel/complete/delivery-fee/calendar-sync controls, `.xlsx` download, and handoff conversation queue
+  * Staff Approval & Operations Dashboard (`GET /staff-ui`, `app/ui/staff.html`) — `X-Staff-Key` login, KPI summary cards (including Paid Revenue), payment status controls (`Mark Paid` / `Mark Unpaid` synced across Supabase, Google Calendar, Reporting, and Excel), booking approve/cancel/complete/delivery-fee/calendar-sync controls, `.xlsx` download, and handoff conversation queue
 
 PLANNED FOR FUTURE PHASES (intentionally deferred):
 
@@ -238,6 +238,7 @@ pytest tests/test_db_integration.py tests/test_booking_integration.py -v
 | POST   | `/staff/bookings/{id}/cancel` | 200 `CANCELLED` booking (`X-Staff-Key`) | 401 auth, 404/422, 503 unavailable |
 | POST   | `/staff/bookings/{id}/complete` | 200 `COMPLETED` booking (`X-Staff-Key`) | 401 auth, 404/422, 503 unavailable |
 | POST   | `/staff/bookings/{id}/delivery-fee` | 200 confirmed `delivery_fee` + recomputed total | 401 auth, 404/422, 503 unavailable |
+| POST   | `/staff/bookings/{id}/payment-status` | 200 updated `payment_status` (`UNPAID`/`PARTIAL`/`PAID`/`PENDING`/`REFUNDED`) + Calendar re-sync | 401 auth, 404/422, 503 unavailable |
 | GET    | `/staff/conversations` | 200 conversations queue (`X-Staff-Key`) | 401 auth, 503 unavailable |
 | POST   | `/staff/conversations/{id}/reply` | 200 staff reply stored + optional status change | 401 auth, 404/422, 503 unavailable |
 | POST   | `/staff/conversations/{id}/delivery-booking` | 201 `PENDING` delivery booking from draft | 401 auth, 404/422, 503 unavailable |
