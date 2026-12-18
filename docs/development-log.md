@@ -625,3 +625,19 @@ sync), and deterministic `Decimal`-safe business summary reporting.
 * Tests (`tests/test_calendar_excel_reporting.py`, updated `tests/fakes.py` &
   `tests/test_config.py`):
   * All unit, API, and live integration tests verified passing.
+
+### Live Phase 4C & 4E Calendar sync verification (2026-12-18)
+
+* Confirmed `003_phase4c_staff_workflow.sql` and `004_phase4e_calendar_sync.sql`
+  are applied in live Supabase (`delivery_fee`, `google_calendar_event_id`,
+  `calendar_sync_status`, and `calendar_synced_at` columns present).
+* Connected Google Calendar via `gcalendar` plugin OAuth account
+  (`kent.mampusti2002@gmail.com`).
+* Approved all 3 existing `PENDING` `EVENT` bookings via `staff_service.approve_booking`
+  (`PENDING` → `CONFIRMED`) and synced them silently (`--send-updates none`) to
+  `kent.mampusti2002@gmail.com` in `Asia/Manila` (`+08:00`), recording
+  `calendar_sync_status = 'SYNCED'` and their `google_calendar_event_id`s in
+  Supabase:
+  * `7636830f-0bc4-4108-ae2e-c72aef19015d` (John Doe, `2026-10-10 14:00–18:00`) → `gtmh0t4b6a98uub0f8r5hsitf0`
+  * `06644ccd-d187-44cf-aea0-336b70e31bd5` (Alice Santos, `2026-10-20 10:00–14:00`) → `f3fn8rkh6cc3tmgobkn5nu02f4`
+  * `b8ceff7c-5618-429b-825d-25cf1d5ce8d4` (Bob Reyes, `2026-10-20 15:00–19:00`) → `nap6dr9mvvlhn36pv8hvuq1qb8`

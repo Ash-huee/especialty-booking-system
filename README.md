@@ -27,9 +27,9 @@ The long-term goal is to support:
 > phases**.
 >
 > **Manual env/SQL setup for live optional features:**
-> * Phase 4C `/staff/*`: apply `003_phase4c_staff_workflow.sql` and set `STAFF_API_KEY` in `.env`.
+> * Phase 4C `/staff/*`: `003_phase4c_staff_workflow.sql` applied; set `STAFF_API_KEY` in `.env` for live `/staff/*` HTTP auth.
 > * Phase 4D `/webhooks/facebook`: set `FACEBOOK_VERIFY_TOKEN`, `FACEBOOK_APP_SECRET`, and `FACEBOOK_PAGE_ACCESS_TOKEN` in `.env`.
-> * Phase 4E Calendar/Excel: apply `004_phase4e_calendar_sync.sql` (`GET /staff/exports/bookings.xlsx` and `GET /staff/reports/summary` work with no extra credentials; Google Calendar sync requires `GOOGLE_CALENDAR_ID` + `GOOGLE_SERVICE_ACCOUNT_JSON`).
+> * Phase 4E Calendar/Excel: `004_phase4e_calendar_sync.sql` applied (`GET /staff/exports/bookings.xlsx` and `GET /staff/reports/summary` work with no extra credentials; backend auto-sync uses `GOOGLE_CALENDAR_ID` + `GOOGLE_SERVICE_ACCOUNT_JSON`, or user-account sync via `gcalendar` plugin).
 
 ## Current status (Phases 0–4E implemented)
 
