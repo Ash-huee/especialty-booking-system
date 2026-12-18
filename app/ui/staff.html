@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Especialty — Staff Approval & Operations Dashboard</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --border: #dce2ea;
+      --text: #1c2430;
+      --muted: #606d7e;
+      --accent: #1f4e78;
+      --accent-dark: #163958;
+      --ok: #1b6e37;
+      --warn: #8a5300;
+      --danger: #9e2222;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand { font-weight: 700; font-size: 1.15rem; color: var(--accent); }
+    nav a {
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 500;
+      margin-left: 16px;
+      padding: 6px 12px;
+      border-radius: 8px;
+    }
+    nav a.active { background: var(--accent); color: #fff; }
+    nav a:hover:not(.active) { background: #e8eef5; }
+    .container { max-width: 1260px; margin: 20px auto; padding: 0 18px 40px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 18px;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    input, select, button {
+      font-family: inherit;
+      font-size: 0.9rem;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: var(--accent-dark); }
+    button.sec { background: #e8eef5; color: var(--text); }
+    button.sec:hover { background: #d8e2ee; }
+    button.ok { background: var(--ok); }
+    button.danger { background: var(--danger); }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+    .kpi .label { font-size: 0.8rem; color: var(--muted); }
+    .kpi .val { font-size: 1.55rem; font-weight: 700; margin-top: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      background: #e8eef5;
+    }
+    .badge.CONFIRMED, .badge.SYNCED, .badge.COMPLETED { background: #e1f5e8; color: var(--ok); }
+    .badge.PENDING, .badge.HUMAN_HANDOFF, .badge.human_handoff { background: #fff3d6; color: var(--warn); }
+    .badge.CANCELLED, .badge.FAILED { background: #fde8e8; color: var(--danger); }
+    .actions { display: flex; flex-wrap: wrap; gap: 5px; }
+    .actions button { font-size: 0.76rem; padding: 5px 8px; }
+    #notice { margin-top: 8px; font-size: 0.88rem; font-weight: 500; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">Especialty — Staff Approval &amp; Operations</div>
+    <nav>
+      <a href="/chat">Customer Chat</a>
+      <a href="/staff-ui" class="active">Staff Dashboard</a>
+      <a href="/docs">API Docs</a>
+    </nav>
+  </header>
+
+  <div class="container">
+    <section class="card">
+      <div class="toolbar">
+        <input id="staffKey" type="password" placeholder="Enter X-Staff-Key" style="min-width: 240px;" />
+        <input id="reviewerName" type="text" placeholder="Your Staff Name" value="Staff Reviewer" />
+        <button type="button" onclick="loadAll()">Connect &amp; Refresh</button>
+        <button type="button" class="sec" onclick="downloadExcel()">Download Excel (.xlsx)</button>
+      </div>
+      <div id="notice"></div>
+    </section>
+
+    <div class="kpis">
+      <div class="kpi"><div class="label">Total Bookings</div><div class="val" id="kpiTotal">—</div></div>
+      <div class="kpi"><div class="label">Confirmed Revenue</div><div class="val" id="kpiRev">—</div></div>
+      <div class="kpi"><div class="label">Pending Pipeline</div><div class="val" id="kpiPipe">—</div></div>
+      <div class="kpi"><div class="label">Active Handoffs</div><div class="val" id="kpiHandoff">—</div></div>
+    </div>
+
+    <section class="card">
+      <div class="toolbar" style="justify-content: space-between; margin-bottom: 10px;">
+        <h2 style="margin:0; font-size:1.05rem;">Bookings</h2>
+        <div class="toolbar">
+          <select id="filterStatus" onchange="loadBookings()">
+            <option value="">All Statuses</option>
+            <option value="PENDING">PENDING</option>
+            <option value="CONFIRMED">CONFIRMED</option>
+            <option value="HUMAN_HANDOFF">HUMAN_HANDOFF</option>
+            <option value="COMPLETED">COMPLETED</option>
+            <option value="CANCELLED">CANCELLED</option>
+          </select>
+          <select id="filterType" onchange="loadBookings()">
+            <option value="">All Types</option>
+            <option value="EVENT">EVENT</option>
+            <option value="FOOD_ORDER">FOOD_ORDER</option>
+          </select>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Type / Service</th>
+              <th>Schedule / Fulfillment</th>
+              <th>Total / Fee</th>
+              <th>Status</th>
+              <th>Calendar</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="bookingsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="toolbar" style="justify-content: space-between; margin-bottom: 10px;">
+        <h2 style="margin:0; font-size:1.05rem;">Conversations &amp; Human Handoff Queue</h2>
+        <select id="filterConvStatus" onchange="loadConversations()">
+          <option value="">All Conversations</option>
+          <option value="human_handoff">human_handoff</option>
+          <option value="active">active</option>
+          <option value="closed">closed</option>
+        </select>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Conversation ID</th>
+              <th>Channel</th>
+              <th>Status</th>
+              <th>Updated</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="convsBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const keyInput = document.getElementById("staffKey");
+    keyInput.value = sessionStorage.getItem("especialty_staff_key") || "";
+
+    function headers() {
+      const k = keyInput.value.trim();
+      sessionStorage.setItem("especialty_staff_key", k);
+      return { "X-Staff-Key": k, "Content-Type": "application/json" };
+    }
+
+    function reviewer() {
+      return document.getElementById("reviewerName").value.trim() || "Staff Reviewer";
+    }
+
+    function esc(val) {
+      return String(val ?? "").replace(/[&<>"']/g, (ch) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[ch]);
+    }
+
+    function setNotice(msg, isErr = false) {
+      const el = document.getElementById("notice");
+      el.textContent = msg;
+      el.style.color = isErr ? "var(--danger)" : "var(--ok)";
+    }
+
+    async function loadAll() {
+      await Promise.all([loadSummary(), loadBookings(), loadConversations()]);
+    }
+
+    async function loadSummary() {
+      const resp = await fetch("/staff/reports/summary", { headers: headers() });
+      const data = await resp.json();
+      if (!resp.ok) {
+        setNotice(data.detail || "Failed to authenticate staff key.", true);
+        return;
+      }
+      const r = data.report;
+      document.getElementById("kpiTotal").textContent = r.total_bookings;
+      document.getElementById("kpiRev").textContent = r.confirmed_revenue;
+      document.getElementById("kpiPipe").textContent = r.pending_pipeline_value;
+      document.getElementById("kpiHandoff").textContent = r.active_handoff_conversations;
+      setNotice("Connected to live staff operations API.");
+    }
+
+    async function loadBookings() {
+      const params = new URLSearchParams();
+      const s = document.getElementById("filterStatus").value;
+      const t = document.getElementById("filterType").value;
+      if (s) params.set("status", s);
+      if (t) params.set("booking_type", t);
+      const resp = await fetch(`/staff/bookings?${params}`, { headers: headers() });
+      const data = await resp.json();
+      if (!resp.ok) return;
+
+      const body = document.getElementById("bookingsBody");
+      body.innerHTML = "";
+      for (const b of data.bookings || []) {
+        const tr = document.createElement("tr");
+        const sched = b.booking_type === "EVENT"
+          ? `${esc(b.event_date)} ${esc(b.event_time)}<br/><small>${esc(b.event_location)} (${esc(b.guest_count || 0)} guests)</small>`
+          : `${esc(b.fulfillment_method || "—")}<br/><small>${esc(b.delivery_address)}</small>`;
+        const feeNote = b.fulfillment_method === "DELIVERY"
+          ? `<br/><small>Fee: ${esc(b.delivery_fee ?? "pending")} (${esc(b.delivery_fee_status)})</small>`
+          : "";
+        tr.innerHTML = `
+          <td><code>${esc(String(b.id || "").slice(0, 8))}…</code></td>
+          <td><strong>${esc(b.booking_type)}</strong><br/><small>${esc(b.service_type)}${b.event_type ? " / " + esc(b.event_type) : ""}</small></td>
+          <td>${sched}</td>
+          <td><strong>${esc(b.estimated_price ?? "—")}</strong>${feeNote}</td>
+          <td><span class="badge ${esc(b.status)}">${esc(b.status)}</span></td>
+          <td><span class="badge ${esc(b.calendar_sync_status || "NOT_SYNCED")}">${esc(b.calendar_sync_status || "NOT_SYNCED")}</span></td>
+          <td class="actions"></td>
+        `;
+        const act = tr.querySelector(".actions");
+        if (["PENDING", "AWAITING_CONFIRMATION", "HUMAN_HANDOFF"].includes(b.status)) {
+          const btnOk = document.createElement("button");
+          btnOk.className = "ok";
+          btnOk.textContent = "Approve";
+          btnOk.onclick = () => bookingAction(b.id, "approve");
+          act.appendChild(btnOk);
+        }
+        if (b.booking_type === "FOOD_ORDER" && b.fulfillment_method === "DELIVERY" && !["CANCELLED", "COMPLETED"].includes(b.status)) {
+          const btnFee = document.createElement("button");
+          btnFee.className = "sec";
+          btnFee.textContent = "Set Fee";
+          btnFee.onclick = () => setFee(b.id);
+          act.appendChild(btnFee);
+        }
+        if (b.status === "CONFIRMED") {
+          const btnComp = document.createElement("button");
+          btnComp.textContent = "Complete";
+          btnComp.onclick = () => bookingAction(b.id, "complete");
+          act.appendChild(btnComp);
+          if (b.booking_type === "EVENT") {
+            const btnCal = document.createElement("button");
+            btnCal.className = "sec";
+            btnCal.textContent = "Sync Calendar";
+            btnCal.onclick = () => syncCalendar(b.id);
+            act.appendChild(btnCal);
+          }
+        }
+        if (!["CANCELLED", "COMPLETED"].includes(b.status)) {
+          const btnCan = document.createElement("button");
+          btnCan.className = "danger";
+          btnCan.textContent = "Cancel";
+          btnCan.onclick = () => bookingAction(b.id, "cancel");
+          act.appendChild(btnCan);
+        }
+        body.appendChild(tr);
+      }
+    }
+
+    async function bookingAction(id, action) {
+      const notes = prompt(`Optional staff notes for ${action}:`, "") ?? "";
+      const resp = await fetch(`/staff/bookings/${id}/${action}`, {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ reviewed_by: reviewer(), staff_notes: notes }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        const msg = data.errors ? data.errors.map((e) => e.message).join("; ") : data.detail;
+        setNotice(`Action failed: ${msg}`, true);
+        return;
+      }
+      setNotice(`Booking ${id.slice(0, 8)}… updated to ${data.booking.status}.`);
+      await loadAll();
+    }
+
+    async function setFee(id) {
+      const fee = prompt("Enter confirmed delivery fee (e.g. 150.00):");
+      if (fee === null) return;
+      const resp = await fetch(`/staff/bookings/${id}/delivery-fee`, {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ delivery_fee: fee, reviewed_by: reviewer() }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        const msg = data.errors ? data.errors.map((e) => e.message).join("; ") : data.detail;
+        setNotice(`Fee update failed: ${msg}`, true);
+        return;
+      }
+      setNotice(`Delivery fee confirmed; new total ${data.booking.estimated_price}.`);
+      await loadAll();
+    }
+
+    async function syncCalendar(id) {
+      const resp = await fetch(`/staff/bookings/${id}/calendar-sync`, {
+        method: "POST",
+        headers: headers(),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        setNotice(`Calendar sync failed: ${data.detail || "error"}`, true);
+        return;
+      }
+      setNotice(`Calendar synced for booking ${id.slice(0, 8)}….`);
+      await loadBookings();
+    }
+
+    async function loadConversations() {
+      const s = document.getElementById("filterConvStatus").value;
+      const qs = s ? `?status=${encodeURIComponent(s)}` : "";
+      const resp = await fetch(`/staff/conversations${qs}`, { headers: headers() });
+      const data = await resp.json();
+      if (!resp.ok) return;
+      const body = document.getElementById("convsBody");
+      body.innerHTML = "";
+      for (const c of data.conversations || []) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><code>${esc(c.id)}</code></td>
+          <td>${esc(c.channel)}</td>
+          <td><span class="badge ${esc(c.status)}">${esc(c.status)}</span></td>
+          <td><small>${esc(c.updated_at)}</small></td>
+          <td class="actions"></td>
+        `;
+        const act = tr.querySelector(".actions");
+        const btnReply = document.createElement("button");
+        btnReply.textContent = "Reply";
+        btnReply.onclick = () => replyConv(c.id);
+        act.appendChild(btnReply);
+
+        if (c.status === "human_handoff") {
+          const btnDeliv = document.createElement("button");
+          btnDeliv.className = "sec";
+          btnDeliv.textContent = "Finalize Delivery";
+          btnDeliv.onclick = () => finalizeDelivery(c.id);
+          act.appendChild(btnDeliv);
+        }
+        body.appendChild(tr);
+      }
+    }
+
+    async function replyConv(id) {
+      const msg = prompt("Enter staff reply message:");
+      if (!msg) return;
+      const nextStatus = prompt("New status? (leave blank to keep, or enter: active / closed)", "");
+      const resp = await fetch(`/staff/conversations/${id}/reply`, {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({
+          reviewed_by: reviewer(),
+          message: msg,
+          new_status: nextStatus || null,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        setNotice(`Reply failed: ${data.detail || "error"}`, true);
+        return;
+      }
+      setNotice(`Staff reply sent to conversation ${id.slice(0, 8)}….`);
+      await loadAll();
+    }
+
+    async function finalizeDelivery(id) {
+      const fee = prompt("Enter confirmed delivery fee for this handoff draft (e.g. 150.00):");
+      if (fee === null) return;
+      const resp = await fetch(`/staff/conversations/${id}/delivery-booking`, {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ delivery_fee: fee, reviewed_by: reviewer() }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        const msg = data.errors ? data.errors.map((e) => e.message).join("; ") : data.detail;
+        setNotice(`Could not finalize delivery draft: ${msg}`, true);
+        return;
+      }
+      setNotice(`Created PENDING delivery booking ${data.booking_id} (total ${data.estimated_price}).`);
+      await loadAll();
+    }
+
+    async function downloadExcel() {
+      const resp = await fetch("/staff/exports/bookings.xlsx", { headers: headers() });
+      if (!resp.ok) {
+        const data = await resp.json().catch(() => ({}));
+        setNotice(`Excel export failed: ${data.detail || resp.status}`, true);
+        return;
+      }
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "especialty-bookings.xlsx";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setNotice("Downloaded especialty-bookings.xlsx.");
+    }
+
+    if (keyInput.value.trim()) {
+      loadAll();
+    }
+  </script>
+</body>
+</html>

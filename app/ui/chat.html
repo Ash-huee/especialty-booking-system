@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Especialty — AI Booking & Order Chat</title>
+  <style>
+    :root {
+      --bg: #f7f4ef;
+      --surface: #ffffff;
+      --border: #e3dcd2;
+      --text: #221d18;
+      --muted: #6f665c;
+      --accent: #8c3b2b;
+      --accent-dark: #6d2c1f;
+      --assistant-bg: #f2ece3;
+      --customer-bg: #8c3b2b;
+      --staff-bg: #1f4e78;
+      --warn-bg: #fff3cd;
+      --warn-text: #7a5200;
+      --ok-bg: #e3f3e8;
+      --ok-text: #1c5b31;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand { font-weight: 700; font-size: 1.15rem; color: var(--accent); }
+    nav a {
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 500;
+      margin-left: 16px;
+      padding: 6px 12px;
+      border-radius: 8px;
+    }
+    nav a.active { background: var(--accent); color: #fff; }
+    nav a:hover:not(.active) { background: var(--assistant-bg); }
+    main {
+      max-width: 1120px;
+      width: 100%;
+      margin: 20px auto;
+      padding: 0 16px;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 20px;
+      flex: 1;
+    }
+    @media (max-width: 840px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+    }
+    h2 { margin: 0 0 12px; font-size: 1rem; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin: 10px 0 4px; }
+    input, textarea, button {
+      font-family: inherit;
+      font-size: 0.92rem;
+    }
+    input[type="text"], input[type="email"] {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+    }
+    .btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--accent-dark); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-secondary {
+      background: var(--assistant-bg);
+      color: var(--text);
+    }
+    .btn-secondary:hover { background: #e5dccf; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .chip {
+      border: 1px solid var(--border);
+      background: #faf7f2;
+      color: var(--text);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      text-align: left;
+    }
+    .chip:hover { background: var(--assistant-bg); }
+    .status-box {
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 0.83rem;
+      line-height: 1.5;
+    }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: var(--assistant-bg);
+    }
+    .pill.ok { background: var(--ok-bg); color: var(--ok-text); }
+    .pill.warn { background: var(--warn-bg); color: var(--warn-text); }
+    .chat-wrap {
+      display: flex;
+      flex-direction: column;
+      height: calc(100vh - 125px);
+      min-height: 520px;
+    }
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .msg {
+      max-width: 82%;
+      padding: 10px 14px;
+      border-radius: 12px;
+      white-space: pre-wrap;
+      line-height: 1.45;
+      font-size: 0.92rem;
+    }
+    .msg.customer {
+      align-self: flex-end;
+      background: var(--customer-bg);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.assistant {
+      align-self: flex-start;
+      background: var(--assistant-bg);
+      color: var(--text);
+      border-bottom-left-radius: 4px;
+    }
+    .msg.staff {
+      align-self: flex-start;
+      background: var(--staff-bg);
+      color: #fff;
+      border-bottom-left-radius: 4px;
+    }
+    .msg .sender-tag {
+      display: block;
+      font-size: 0.7rem;
+      opacity: 0.75;
+      margin-bottom: 3px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .composer {
+      display: flex;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .composer textarea {
+      flex: 1;
+      resize: none;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      min-height: 46px;
+      max-height: 120px;
+    }
+    .row-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .empty-hint { color: var(--muted); font-size: 0.9rem; margin: auto; text-align: center; max-width: 420px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">Especialty — AI Catering & Food Order Chat</div>
+    <nav>
+      <a href="/chat" class="active">Customer Chat</a>
+      <a href="/staff-ui">Staff Dashboard</a>
+      <a href="/docs">API Docs</a>
+    </nav>
+  </header>
+
+  <main>
+    <aside class="card">
+      <h2>Customer Identity (local_test)</h2>
+      <label for="custName">Customer Name *</label>
+      <input id="custName" type="text" value="Maria Santos" />
+
+      <label for="custPhone">Phone Number *</label>
+      <input id="custPhone" type="text" value="+639171234567" />
+
+      <label for="custEmail">Email (optional at start)</label>
+      <input id="custEmail" type="email" placeholder="Collected before booking submission" />
+
+      <div class="row-actions">
+        <button class="btn btn-secondary" type="button" onclick="refreshHistory()">Refresh Thread</button>
+        <button class="btn btn-secondary" type="button" onclick="resetLocalView()">Clear View</button>
+      </div>
+
+      <div class="chips">
+        <button class="chip" type="button" onclick="usePrompt('Hi! What catering packages do you offer?')">Ask packages</button>
+        <button class="chip" type="button" onclick="usePrompt('What food trays are on your menu?')">Ask food items</button>
+        <button class="chip" type="button" onclick="usePrompt('I want chicken meals for 30 people.')">Ambiguous request</button>
+        <button class="chip" type="button" onclick="usePrompt('I want to book birthday catering on 2026-12-28 at 18:00 at Sunshine Hall for 30 guests.')">Book event</button>
+        <button class="chip" type="button" onclick="usePrompt('I would like to order 2 Chicken Trays for pickup.')">Order food (pickup)</button>
+        <button class="chip" type="button" onclick="usePrompt('Yes, all details are correct. Please submit it.')">Confirm summary</button>
+      </div>
+
+      <div class="status-box" id="statusBox">
+        <div><strong>Conversation ID:</strong> <span id="stConvId">—</span></div>
+        <div><strong>Status:</strong> <span id="stConvStatus" class="pill">—</span></div>
+        <div><strong>Intent:</strong> <span id="stIntent">—</span></div>
+        <div><strong>Confirmation:</strong> <span id="stConfirm">—</span></div>
+        <div><strong>Missing Fields:</strong> <span id="stMissing">—</span></div>
+        <div><strong>Estimated Price:</strong> <span id="stPrice">—</span></div>
+        <div><strong>Booking ID:</strong> <span id="stBooking">—</span></div>
+      </div>
+    </aside>
+
+    <section class="card chat-wrap">
+      <div class="messages" id="messages">
+        <div class="empty-hint">
+          Send a message to test the Phase 4B Gemini NLU &amp; deterministic Python booking engine.
+          Use a new phone number in the left panel anytime to start a separate customer thread.
+        </div>
+      </div>
+      <form class="composer" onsubmit="sendMessage(event)">
+        <textarea id="msgInput" placeholder="Type a customer message (Enter to send, Shift+Enter for newline)..." required></textarea>
+        <button class="btn" id="sendBtn" type="submit">Send</button>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    let currentConversationId = null;
+
+    const msgBox = document.getElementById("messages");
+    const msgInput = document.getElementById("msgInput");
+    const sendBtn = document.getElementById("sendBtn");
+
+    msgInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage(e);
+      }
+    });
+
+    function usePrompt(text) {
+      msgInput.value = text;
+      msgInput.focus();
+    }
+
+    function resetLocalView() {
+      currentConversationId = null;
+      msgBox.innerHTML = '<div class="empty-hint">Cleared local view. Change phone number to start a fresh Supabase thread.</div>';
+      document.getElementById("stConvId").textContent = "—";
+      document.getElementById("stConvStatus").textContent = "—";
+      document.getElementById("stConvStatus").className = "pill";
+      document.getElementById("stIntent").textContent = "—";
+      document.getElementById("stConfirm").textContent = "—";
+      document.getElementById("stMissing").textContent = "—";
+      document.getElementById("stPrice").textContent = "—";
+      document.getElementById("stBooking").textContent = "—";
+    }
+
+    function appendMessage(sender, text) {
+      const hint = msgBox.querySelector(".empty-hint");
+      if (hint) hint.remove();
+      const div = document.createElement("div");
+      div.className = `msg ${sender}`;
+      const tag = document.createElement("span");
+      tag.className = "sender-tag";
+      tag.textContent = sender;
+      div.appendChild(tag);
+      div.appendChild(document.createTextNode(text));
+      msgBox.appendChild(div);
+      msgBox.scrollTop = msgBox.scrollHeight;
+    }
+
+    function updateStatus(data) {
+      if (data.conversation_id) {
+        currentConversationId = data.conversation_id;
+        document.getElementById("stConvId").textContent = data.conversation_id;
+      }
+      const st = document.getElementById("stConvStatus");
+      st.textContent = data.conversation_status || "—";
+      st.className = "pill " + (data.requires_human ? "warn" : "ok");
+      document.getElementById("stIntent").textContent = data.intent || "—";
+      document.getElementById("stConfirm").textContent = data.confirmation_status || "—";
+      document.getElementById("stMissing").textContent =
+        (data.missing_fields && data.missing_fields.length) ? data.missing_fields.join(", ") : "none";
+      document.getElementById("stPrice").textContent = data.estimated_price || "—";
+      document.getElementById("stBooking").textContent =
+        data.created_booking_id ? `${data.created_booking_id} (${data.booking_status || "PENDING"})` : "—";
+    }
+
+    async function refreshHistory() {
+      if (!currentConversationId) return;
+      const resp = await fetch(`/conversations/${encodeURIComponent(currentConversationId)}`);
+      if (!resp.ok) return;
+      const data = await resp.json();
+      msgBox.innerHTML = "";
+      for (const m of data.messages || []) {
+        appendMessage(m.sender, m.message);
+      }
+      const st = document.getElementById("stConvStatus");
+      st.textContent = data.conversation?.status || "—";
+    }
+
+    async function sendMessage(e) {
+      e.preventDefault();
+      const text = msgInput.value.trim();
+      if (!text) return;
+
+      const payload = {
+        customer_name: document.getElementById("custName").value.trim(),
+        customer_phone: document.getElementById("custPhone").value.trim(),
+        customer_email: document.getElementById("custEmail").value.trim(),
+        channel: "local_test",
+        message: text,
+      };
+
+      appendMessage("customer", text);
+      msgInput.value = "";
+      sendBtn.disabled = true;
+
+      try {
+        const resp = await fetch("/conversations/ai-messages", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await resp.json();
+        if (resp.status === 422) {
+          const msg = (data.errors || []).map((err) => `${err.field}: ${err.message}`).join("\n");
+          appendMessage("assistant", `Validation error:\n${msg}`);
+        } else if (!resp.ok && resp.status !== 202) {
+          appendMessage("assistant", `Error (${resp.status}): ${data.detail || "Service unavailable."}`);
+        } else {
+          updateStatus(data);
+          appendMessage("assistant", data.reply || "(empty reply)");
+        }
+      } catch (err) {
+        appendMessage("assistant", "Network error reaching /conversations/ai-messages.");
+      } finally {
+        sendBtn.disabled = false;
+        msgInput.focus();
+      }
+    }
+  </script>
+</body>
+</html>

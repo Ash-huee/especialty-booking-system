@@ -17,13 +17,13 @@ The long-term goal is to support:
 * Human escalation when AI is uncertain
 * Automated reporting
 
-> **Incremental project:** Phases 0–4E (FastAPI foundation, database schema,
+> **Incremental project:** Phases 0–5 (FastAPI foundation, database schema,
 > deterministic booking engine, conversation layer, Gemini NLU endpoint
-> `POST /conversations/ai-messages`, Phase 4C `/staff/*` approval & handoff
-> workflow, Phase 4D Facebook Messenger webhook `/webhooks/facebook`, and
-> **Phase 4E Google Calendar sync, Excel `.xlsx` export & business reporting**)
-> are implemented in code.
-> SMS, payment processing, and a frontend web UI remain **planned for future
+> `POST /conversations/ai-messages`, Phase 4C `/staff/*` workflow, Phase 4D
+> `/webhooks/facebook`, Phase 4E Google Calendar/Excel/reporting, and
+> **Phase 5 browser Customer Chat `/chat` & Staff Dashboard `/staff-ui`**) are
+> implemented in code.
+> SMS, payment processing, and multi-user RBAC remain **planned for future
 > phases**.
 >
 > **Manual env/SQL setup for live optional features:**
@@ -66,9 +66,13 @@ CURRENTLY IMPLEMENTED:
   * Decimal-safe business summary reporting (`app/services/reporting_service.py`, `GET /staff/reports/summary`)
   * Migration `database/migrations/004_phase4e_calendar_sync.sql` (`google_calendar_event_id`, `calendar_sync_status`, `calendar_synced_at`)
 
+* Phase 5 Local Web Chat & Staff Dashboard UI (implemented, served by FastAPI):
+  * Customer Chat testbed (`GET /chat`, `app/ui/chat.html`) — interactive `local_test` chat over `POST /conversations/ai-messages` + `GET /conversations/{id}` with live intent/confirmation/missing-field telemetry
+  * Staff Approval & Operations Dashboard (`GET /staff-ui`, `app/ui/staff.html`) — `X-Staff-Key` login, KPI summary cards, booking approve/cancel/complete/delivery-fee/calendar-sync controls, `.xlsx` download, and handoff conversation queue
+
 PLANNED FOR FUTURE PHASES (intentionally deferred):
 
-* SMS/website chat channels, frontend staff/chat UI, payments, multi-user RBAC.
+* SMS/website widget deployment, payments, multi-user RBAC.
 
 ## Technology stack
 
@@ -154,6 +158,8 @@ python run.py
 
 Then open:
 
+* Customer Web Chat UI: <http://127.0.0.1:8000/chat> (or <http://127.0.0.1:8000/>)
+* Staff Operations Dashboard: <http://127.0.0.1:8000/staff-ui>
 * Health check: <http://127.0.0.1:8000/health>
 * Interactive API docs: <http://127.0.0.1:8000/docs>
 
@@ -241,6 +247,8 @@ pytest tests/test_db_integration.py tests/test_booking_integration.py -v
 | POST   | `/staff/exports/excel-sync` | 200 Microsoft Graph table row sync (`X-Staff-Key`) | 401 auth, 503 unconfigured/failed |
 | GET    | `/webhooks/facebook` | 200 plain-text `hub.challenge` | 403 invalid verify token, 503 unconfigured |
 | POST   | `/webhooks/facebook` | 200 `{"status":"ok","processed":...}` + Messenger reply | 400 invalid JSON, 403 invalid signature, 503 unconfigured |
+| GET    | `/chat`      | 200 HTML Customer AI Chat UI (`/` redirects here) | — |
+| GET    | `/staff-ui`  | 200 HTML Staff Approval & Reporting Dashboard | — |
 
 ## Database setup (manual, Phase 1)
 

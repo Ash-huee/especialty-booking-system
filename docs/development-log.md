@@ -641,3 +641,35 @@ sync), and deterministic `Decimal`-safe business summary reporting.
   * `7636830f-0bc4-4108-ae2e-c72aef19015d` (John Doe, `2026-10-10 14:00–18:00`) → `gtmh0t4b6a98uub0f8r5hsitf0`
   * `06644ccd-d187-44cf-aea0-336b70e31bd5` (Alice Santos, `2026-10-20 10:00–14:00`) → `f3fn8rkh6cc3tmgobkn5nu02f4`
   * `b8ceff7c-5618-429b-825d-25cf1d5ce8d4` (Bob Reyes, `2026-10-20 15:00–19:00`) → `nap6dr9mvvlhn36pv8hvuq1qb8`
+
+---
+
+## Phase 5 — Local Web Chat & Staff Approval Dashboard UI
+
+**Date:** 2026-12-18
+
+### Objective
+
+Provide browser-based UIs served directly by FastAPI so customers/testers and
+staff can use the AI booking chat, approval workflow, handoff queue, Excel
+export, and live reporting without manually crafting JSON requests.
+
+### What was implemented
+
+* `app/ui/chat.html` (`GET /chat`, `GET /` redirect):
+  * Interactive `local_test` Customer AI Chat calling
+    `POST /conversations/ai-messages` and `GET /conversations/{id}`, with
+    quick-test prompt chips and live status telemetry (intent, confirmation
+    state, missing fields, estimated price, booking ID).
+* `app/ui/staff.html` (`GET /staff-ui`):
+  * Staff Approval & Operations Dashboard authenticating via `X-Staff-Key`
+    (stored only in browser `sessionStorage`, never embedded in HTML).
+  * Displays KPI cards (`GET /staff/reports/summary`), downloadable Excel
+    workbook (`GET /staff/exports/bookings.xlsx`), filterable bookings table
+    with Approve / Complete / Cancel / Set Delivery Fee / Sync Calendar
+    controls, and conversation/handoff queue replies + delivery-draft
+    finalization.
+* `app/api/routes/ui.py` & `app/main.py`:
+  * Registered UI routes (`GET /`, `GET /chat`, `GET /staff-ui`).
+* `tests/test_ui_routes.py`:
+  * Verified redirect, HTML responses, and zero secret leakage in UI HTML.

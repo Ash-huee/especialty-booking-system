@@ -175,3 +175,4 @@ Entry points where customers talk to the system:
 | Excel integration (`GET /staff/exports/bookings.xlsx`, Phase 4E) | IMPLEMENTED (`openpyxl` `.xlsx` export + optional Graph sync; unit/API verified) |
 | Google Calendar integration (Phase 4E) | IMPLEMENTED (unit/API verified; requires `004` migration + service account for live sync) |
 | Reporting (`GET /staff/reports/summary`, Phase 4E) | IMPLEMENTED (unit/API verified) |
+| Local Web Chat (`/chat`) & Staff Dashboard (`/staff-ui`) (Phase 5) | IMPLEMENTED (FastAPI-served HTML/CSS/JS UI; unit/API verified) |
