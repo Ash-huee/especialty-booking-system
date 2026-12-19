@@ -1,9 +1,8 @@
 # Especialty Architecture
 
 This document describes the intended long-term architecture and clearly
-separates what is implemented in code (Phases 0–3), what is specified for
-Phase 4A (`docs/ai-contract-v1.md`, design only), and what is planned for later
-phases (Phase 4B+).
+tracks what is implemented and verified across Phases 0–5 (plus staff
+payment-status sync), and what remains planned for future phases.
 
 ## Long-term conceptual flow
 
@@ -37,7 +36,8 @@ Entry points where customers talk to the system:
 
 * **Implemented (`local_test`):** `POST /conversations/messages` and `POST /conversations/ai-messages`.
 * **Implemented (`facebook`, Phase 4D):** `GET /webhooks/facebook` (Meta challenge handshake) and `POST /webhooks/facebook` (`X-Hub-Signature-256` verified incoming Messenger events → Gemini AI orchestrator → outbound Graph Send API replies via `app/integrations/facebook_client.py`).
-* **Planned (future):** Website chat, SMS, and other channels.
+* **Implemented (Phase 5):** Local web UIs (`GET /chat` via `app/ui/chat.html` and `GET /staff-ui` via `app/ui/staff.html`).
+* **Planned (future):** Embeddable external website widget, SMS, and other channels.
 
 ### 2. API layer — CURRENTLY IMPLEMENTED (Phase 2)
 
@@ -51,7 +51,9 @@ Entry points where customers talk to the system:
   `POST /conversations/messages` + `GET /conversations/{id}`
   (`app/api/routes/conversations.py`) — thin local-test routes over the
   conversation manager (201 / 422 / 404 / 503, no AI, no channels).
-* **Planned:** channel webhook endpoints (e.g. Messenger), authentication.
+* **Implemented (Phases 0–5):** FastAPI app (`app/main.py`) with health, bookings, conversations, AI messages, `/staff/*`, `/webhooks/facebook`, and web UI routers (`app/api/routes/`).
+* **Implemented (`X-Staff-Key` auth):** Staff API endpoints require `X-Staff-Key` matching `STAFF_API_KEY`.
+* **Planned (future):** Multi-user staff login / RBAC.
 
 ### 3. Conversation Manager — CURRENTLY IMPLEMENTED (Phase 3, basic flow)
 
@@ -63,10 +65,10 @@ Entry points where customers talk to the system:
   retrieve, deterministic status transitions) and message history
   (`message_service.py`: append + oldest-first reads) on the Phase 1
   `conversations`/`messages` tables. No migration was needed.
-* **Planned (future):** routing between structured buttons and
-  natural-language handling, clarifying questions, Gemini interpretation.
+* **Implemented (Phase 4B):** `app/services/ai_conversation_service.py` routes customer natural-language messages through Gemini NLU extraction, DB catalog pricing, backend slot state (`conversation_drafts`), confirmation-hash lock, and human handoff.
+* **Implemented (Phase 4C):** Staff can review `human_handoff` conversations, send replies (`local_test` and Messenger), and finalize `DELIVERY` drafts via `/staff/conversations/*`.
 
-### 4. Gemini AI layer — IMPLEMENTED IN CODE (Phase 4B; requires `002` migration + `GEMINI_API_KEY` for live use)
+### 4. Gemini AI layer — IMPLEMENTED & LIVE-VERIFIED (Phase 4B)
 
 * **Phase 4A (`docs/ai-contract-v1.md`):** Defines the strict structured JSON
   contract, 10 intents, ambiguity/one-question-at-a-time rules, required
@@ -82,9 +84,8 @@ Entry points where customers talk to the system:
     — backend-managed slot collection, DB catalog pricing, exact-summary
     confirmation hash lock, and `BookingService(..., strict_contract=True)`
     submission (`PENDING`, mandatory staff approval before `CONFIRMED`).
-* **Not implemented yet:** Live `GEMINI_API_KEY` is not configured in `.env`,
-  and `database/migrations/002_phase4b_ai_and_catalog.sql` must be applied in
-  Supabase SQL Editor before live AI conversation persistence.
+* **Live environment:** `database/migrations/002_phase4b_ai_and_catalog.sql` is
+  applied and `GEMINI_API_KEY` is configured in local `.env`.
 
 ### 5. Booking Engine (deterministic) — CURRENTLY IMPLEMENTED (Phase 2 verified)
 
@@ -129,14 +130,15 @@ Entry points where customers talk to the system:
 ### 8. Google Calendar integration — IMPLEMENTED (Phase 4E)
 
 * **Implemented:** `app/integrations/google_calendar_client.py` syncs
-  `CONFIRMED` `EVENT` bookings on staff approval (`POST /staff/bookings/{id}/approve`)
+  `CONFIRMED` `EVENT` bookings on staff approval (`POST /staff/bookings/{id}/approve`),
+  updates already-synced events on payment status changes (`POST /staff/bookings/{id}/payment-status`),
   and deletes events on cancellation (`POST /staff/bookings/{id}/cancel`), plus
   explicit `POST /staff/bookings/{id}/calendar-sync` (tracking
   `google_calendar_event_id` and `calendar_sync_status` via `004` migration).
 * Calendar failures are recorded safely (`FAILED`) without rolling back the
   authoritative PostgreSQL booking.
 
-### 9. Staff Approval & Human Escalation — IMPLEMENTED (Phase 4C)
+### 9. Staff Approval, Payment Tracking & Human Escalation — IMPLEMENTED (Phase 4C + Payment Sync)
 
 * **Implemented:** `app/services/staff_service.py` + `app/api/routes/staff.py`
   (`/staff/bookings/*` and `/staff/conversations/*`, protected by `X-Staff-Key`
@@ -144,35 +146,37 @@ Entry points where customers talk to the system:
 * Enforces mandatory staff approval (`PENDING`/`HUMAN_HANDOFF` → `CONFIRMED`),
   terminal `CANCELLED`/`COMPLETED` transitions, `DELIVERY` fee confirmation
   (blocking approval until fee is confirmed and recomputing `estimated_price`),
-  `human_handoff` queue listing/replies, and finalizing `DELIVERY` drafts into
-  `PENDING` bookings.
-* **Planned (future):** Automated staff push/email notifications and multi-user
-  RBAC.
+  `payment_status` tracking (`UNPAID`/`PARTIAL`/`PAID`/`PENDING`/`REFUNDED` via
+  `POST /staff/bookings/{id}/payment-status` synced to Supabase, Reporting,
+  Excel, and synced Google Calendar events), `human_handoff` queue
+  listing/replies, and finalizing `DELIVERY` drafts into `PENDING` bookings.
+* **Planned (future):** Automated staff/customer push, email, or SMS notifications,
+  online payment gateway checkout links, and multi-user RBAC.
 
-### 10. Reporting — IMPLEMENTED (Phase 4E)
+### 10. Reporting — IMPLEMENTED (Phase 4E + Payment Sync)
 
 * **Implemented:** `app/services/reporting_service.py` + `GET /staff/reports/summary`
-  computes `Decimal`-safe `confirmed_revenue`, `pending_pipeline_value`,
-  `counts_by_status`, `counts_by_type`, `bookings_per_day`, `popular_packages`,
-  and `active_handoff_conversations` directly from PostgreSQL records.
+  computes `Decimal`-safe `confirmed_revenue`, `paid_revenue`,
+  `pending_pipeline_value`, `counts_by_status`, `counts_by_payment_status`,
+  `counts_by_type`, `bookings_per_day`, `popular_packages`, and
+  `active_handoff_conversations` directly from PostgreSQL records.
 
 ## Summary: implemented vs. future
 
-| Area | Current status (after Phase 4A documentation) |
-| ---- | ----------------------------------------------- |
+| Area | Current status |
+| ---- | -------------- |
 | FastAPI app + health endpoints | IMPLEMENTED (`GET /health` and `GET /health/db` verified PASS) |
-| Env-based config + basic logging | IMPLEMENTED (incl. Supabase vars + `.env` loading) |
-| Unit & API tests (pytest, mocked) | IMPLEMENTED (78 unit/API tests verified passing) |
-| Supabase client + `GET /health/db` + migration SQL | IMPLEMENTED (`GET /health/db` and live integration tests verified PASS; `packages` table currently has 0 rows) |
-| Booking engine + models + pricing | IMPLEMENTED (Phase 2 unit tests + live `test_booking_integration.py` verified PASS) |
-| `POST /bookings` + repository | IMPLEMENTED (mocked API tests + live DB write/cleanup + live 422 check verified PASS) |
-| Conversation layer + local-test routes | IMPLEMENTED (Phase 3 unit/API tests verified PASS; live `GET /conversations/{id}` 404 & `facebook` 422 verified; `conversations` table reachable) |
-| Conversation manager | PARTIAL (basic `local_test` persistence implemented; AI/draft-state/NL routing future) |
+| Env-based config + basic logging | IMPLEMENTED (Supabase, Gemini, `STAFF_API_KEY`, and Facebook tokens set in `.env`; Calendar service-account & Graph tokens optional) |
+| Automated test suite (`pytest`) | IMPLEMENTED (122 tests passing across Phases 0–5 and payment sync, incl. live Supabase tests) |
+| Supabase client + migrations `001`–`004` | IMPLEMENTED & APPLIED (live `GET /health/db` & live DB integration tests PASS) |
+| Booking engine + models + pricing | IMPLEMENTED (Phase 2 unit tests + live `test_booking_integration.py` PASS) |
+| `POST /bookings` + repository | IMPLEMENTED (mocked API tests + live DB write/cleanup verified PASS) |
+| Conversation layer + routes (`POST /conversations/messages`, `/ai-messages`) | IMPLEMENTED (Phases 3 & 4B unit/API tests + live Supabase/Gemini verification PASS) |
 | Phase 4A AI Contract v1 (`docs/ai-contract-v1.md`) | DOCUMENTED & APPROVED |
-| Gemini AI layer & `POST /conversations/ai-messages` (Phase 4B) | IMPLEMENTED (live Gemini + Supabase verified) |
-| Staff approval, delivery-fee & handoff workflow (`/staff/*`, Phase 4C) | IMPLEMENTED (unit/API tests verified; requires `003` migration + `STAFF_API_KEY` for live use) |
-| Facebook Messenger (`/webhooks/facebook`, Phase 4D) | IMPLEMENTED (unit/API tests verified; requires Meta tokens in `.env` for live use) |
-| Excel integration (`GET /staff/exports/bookings.xlsx`, Phase 4E) | IMPLEMENTED (`openpyxl` `.xlsx` export + optional Graph sync; unit/API verified) |
-| Google Calendar integration (Phase 4E) | IMPLEMENTED (unit/API verified; requires `004` migration + service account for live sync) |
-| Reporting (`GET /staff/reports/summary`, Phase 4E) | IMPLEMENTED (unit/API verified) |
-| Local Web Chat (`/chat`) & Staff Dashboard (`/staff-ui`) (Phase 5) | IMPLEMENTED (FastAPI-served HTML/CSS/JS UI; unit/API verified) |
+| Staff approval, payment-status sync, delivery-fee & handoff (`/staff/*`, Phase 4C+) | IMPLEMENTED (unit/API tests + live DB approvals verified) |
+| Facebook Messenger (`/webhooks/facebook`, Phase 4D) | IMPLEMENTED (unit/API tests verified; requires public HTTPS webhook URL for live Meta callbacks) |
+| Excel integration (`GET /staff/exports/bookings.xlsx`, Phase 4E) | IMPLEMENTED (`openpyxl` `.xlsx` export incl. `Paid Revenue` + optional Graph sync; unit/API verified) |
+| Google Calendar integration (Phase 4E) | IMPLEMENTED (service-account client + automatic re-sync on approve/cancel/payment update; 3 live events synced via `gcalendar` plugin) |
+| Reporting (`GET /staff/reports/summary`, Phase 4E+) | IMPLEMENTED (`confirmed_revenue`, `paid_revenue`, `counts_by_payment_status`, unit/API verified) |
+| Local Web Chat (`/chat`) & Staff Dashboard (`/staff-ui`) (Phase 5+) | IMPLEMENTED (FastAPI-served HTML/CSS/JS UI incl. Paid/Unpaid controls; unit/API verified) |
+| Future roadmap (Phase 6+) | PLANNED (Automated Email/SMS notifications, Online Payment Gateway links, Multi-user RBAC, Cloud deployment) |
