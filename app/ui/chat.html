@@ -352,11 +352,15 @@
       sendBtn.disabled = true;
 
       try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 30000);
         const resp = await fetch("/conversations/ai-messages", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
+          signal: ctrl.signal,
         });
+        clearTimeout(timer);
         const data = await resp.json();
         if (resp.status === 422) {
           const msg = (data.errors || []).map((err) => `${err.field}: ${err.message}`).join("\n");
@@ -368,7 +372,10 @@
           appendMessage("assistant", data.reply || "(empty reply)");
         }
       } catch (err) {
-        appendMessage("assistant", "Network error reaching /conversations/ai-messages.");
+        const msg = err && err.name === "AbortError"
+          ? "Request timed out waiting for /conversations/ai-messages."
+          : "Network error reaching /conversations/ai-messages.";
+        appendMessage("assistant", msg);
       } finally {
         sendBtn.disabled = false;
         msgInput.focus();

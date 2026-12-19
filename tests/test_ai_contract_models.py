@@ -239,3 +239,18 @@ def test_gemini_client_parses_mocked_interaction_and_rejects_bad_json(monkeypatc
             menu_items=[],
         )
     assert "fake-secret-key" not in str(exc_info.value)
+
+
+def test_gemini_client_sets_bounded_http_options(monkeypatch) -> None:
+    """GeminiClient configures bounded timeout and retry_options to avoid UI hangs."""
+    captured = {}
+
+    class SpyGenAI:
+        def __init__(self, api_key: str, http_options: dict | None = None) -> None:
+            captured["api_key"] = api_key
+            captured["http_options"] = http_options
+
+    monkeypatch.setattr(gemini_client.genai, "Client", SpyGenAI)
+    GeminiClient(api_key="fake-secret-key", model="gemini-4-hydrogen")
+    assert captured["http_options"]["timeout"] == 15000
+    assert captured["http_options"]["retry_options"]["attempts"] == 1

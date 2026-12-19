@@ -105,7 +105,17 @@ class GeminiClient:
             raise GeminiClientError("Gemini API is not configured.")
         if genai is None:
             raise GeminiClientError("google-genai package is not installed.")
-        self._client = genai.Client(api_key=key)
+        try:
+            self._client = genai.Client(
+                api_key=key,
+                http_options={
+                    "timeout": 15000,
+                    "retry_options": {"attempts": 1},
+                },
+            )
+        except TypeError:
+            # Allow simple test fakes that only accept api_key.
+            self._client = genai.Client(api_key=key)
         self._model = model or settings.GEMINI_MODEL or "gemini-4-hydrogen"
         self._schema = get_gemini_response_json_schema()
 
